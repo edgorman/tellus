@@ -8,6 +8,7 @@ Rules for coding agents and contributors. The reasons behind them are in [`docs/
 - [6. Releases and deploys](docs/decisions/0006-releases-and-deploys.md)
 - [7. Infrastructure](docs/decisions/0007-infrastructure.md)
 - [8. Frontend only, for now](docs/decisions/0008-frontend-only.md)
+- [9. The Mapbox globe](docs/decisions/0009-mapbox-globe.md)
 
 Records 2 and 3 (the API contract and the backend) stayed with the template and come back with the backend ([8](docs/decisions/0008-frontend-only.md)).
 

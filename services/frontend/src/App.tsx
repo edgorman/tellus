@@ -1,13 +1,20 @@
+import { useEffect, useState } from 'react'
+import GlobeApp from './GlobeApp'
 import type { RuntimeConfig } from './lib/config'
+import { loadWorld } from './lib/data'
 import { releaseUrl } from './lib/format'
+import type { World } from './lib/places'
 
-// A placeholder until the globe lands (docs/decisions/0008-frontend-only.md).
-function App({ config }: { config: RuntimeConfig }) {
+/** The title page: shown while the events load, and when there is no map to show them on. */
+function Placeholder({ config, note }: { config: RuntimeConfig; note: string }) {
   return (
     <main className="placeholder">
       <title>{config.siteName}</title>
       <h1>{config.siteName}</h1>
-      <p>Find what's on, anywhere on Earth. The globe is on its way.</p>
+      <p>Find what's on, anywhere on Earth.</p>
+      <p className="note" role="status">
+        {note}
+      </p>
       {config.githubRepo && (
         <footer>
           {config.environment && <span>{config.environment}</span>}
@@ -16,6 +23,34 @@ function App({ config }: { config: RuntimeConfig }) {
         </footer>
       )}
     </main>
+  )
+}
+
+function App({ config }: { config: RuntimeConfig }) {
+  const [world, setWorld] = useState<World | null>(null)
+  const [failed, setFailed] = useState(false)
+  const hasToken = !!config.mapboxAccessToken
+
+  useEffect(() => {
+    if (!hasToken) return
+    let live = true
+    loadWorld().then(
+      (w) => live && setWorld(w),
+      () => live && setFailed(true),
+    )
+    return () => {
+      live = false
+    }
+  }, [hasToken])
+
+  if (!hasToken) return <Placeholder config={config} note="The globe needs a Mapbox access token. See docs/getting-started.md." />
+  if (failed) return <Placeholder config={config} note="The events couldn’t be loaded. Try again in a moment." />
+  if (!world) return <Placeholder config={config} note="Loading events…" />
+  return (
+    <>
+      <title>{config.siteName}</title>
+      <GlobeApp world={world} config={config} />
+    </>
   )
 }
 

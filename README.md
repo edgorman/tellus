@@ -2,7 +2,7 @@
 
 An event aggregator with a globe-first design: find things to do locally and around the world. It will gather events from public APIs and the web; for now it shows a fixed dataset.
 
-This repository is a trunk-based monorepo with CI/CD and infrastructure-as-code, started from [`edgorman/webapp-template`](https://github.com/edgorman/webapp-template). There is no backend yet ([8](docs/decisions/0008-frontend-only.md)).
+This repository is a trunk-based monorepo with CI/CD and infrastructure-as-code, started from [`edgorman/webapp-template`](https://github.com/edgorman/webapp-template). There is no backend yet ([8](docs/decisions/0008-frontend-only.md)), and the globe is drawn by Mapbox GL ([9](docs/decisions/0009-mapbox-globe.md)).
 
 ## Architecture
 
@@ -16,8 +16,10 @@ flowchart LR
     bucket[("Frontend bucket<br/>one folder per commit")]
     secrets[("Secret Manager<br/>GitHub and Cloudflare tokens")]
   end
+  mapbox(["Mapbox<br/>imagery and tiles"])
   ci["GitHub Actions"]
   browser --> worker
+  browser --> mapbox
   ci -.->|"deploy via Workload Identity"| gcp
   ci -.->|"wrangler deploy"| cloudflare
 ```
@@ -54,4 +56,4 @@ See [getting started](docs/getting-started.md).
 
 ## Licence
 
-The code in this repository is [MIT-licensed](LICENSE). Contributing: [`CONTRIBUTING.md`](.github/CONTRIBUTING.md).
+The code in this repository is [MIT-licensed](LICENSE); the `mapbox-gl` package it depends on is under [Mapbox's terms](https://github.com/mapbox/mapbox-gl-js/blob/main/LICENSE.txt). Contributing: [`CONTRIBUTING.md`](.github/CONTRIBUTING.md).

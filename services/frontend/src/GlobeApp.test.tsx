@@ -1,0 +1,434 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import GlobeApp from './GlobeApp'
+import type { DatesFile } from './lib/detail'
+import { DATES, world as makeWorld } from './lib/fixtures'
+import type { GlobeProps } from './components/Globe'
+
+// The real map needs WebGL, so the app is tested against a stand-in that records what it was given and what it was asked to do.
+const globe = vi.hoisted(() => ({
+  props: null as unknown as GlobeProps,
+  flyTo: vi.fn(),
+  view: vi.fn(() => ({ lon: -8, lat: 30, zoom: 1 })),
+}))
+vi.mock('./components/Globe', async () => {
+  const { useImperativeHandle } = await import('react')
+  return {
+    default: function GlobeStub(props: GlobeProps) {
+      globe.props = props
+      useImperativeHandle(props.ref, () => ({ flyTo: globe.flyTo, view: globe.view }))
+      return <div data-testid="globe" />
+    },
+  }
+})
+
+const browser = vi.hoisted(() => ({
+  downloadFile: vi.fn(() => true),
+  shareOrCopy: vi.fn(async () => 'copied' as const),
+  locate: vi.fn(),
+}))
+vi.mock('./lib/browser', () => browser)
+
+const config = { siteUrl: 'https://tellus.example.com', siteName: 'tellus', mapboxAccessToken: 'pk.test', version: 'abc1234', githubRepo: 'owner/repo' }
+const noDates = () => new Promise<never>(() => {})
+
+function setup(loadDates: () => Promise<DatesFile> = noDates) {
+  const user = userEvent.setup()
+  const world = makeWorld()
+  render(<GlobeApp world={world} config={config} loadDates={loadDates} />)
+  return { user, world }
+}
+
+beforeEach(() => {
+  globe.flyTo.mockClear()
+  globe.view.mockReturnValue({ lon: -8, lat: 30, zoom: 1 })
+  browser.downloadFile.mockClear()
+  browser.shareOrCopy.mockClear()
+  browser.locate.mockReset()
+})
+
+const search = (_user: ReturnType<typeof userEvent.setup>) => screen.getByRole('textbox', { name: /search a place/i })
+const expand = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Drag to resize, tap to expand' }))
+
+describe('the world view', () => {
+  it('gives the map its token, the events, and the idle spin', () => {
+    setup()
+    expect(globe.props.token).toBe('pk.test')
+    expect(globe.props.shown).toHaveLength(6)
+    expect(globe.props.shown.every((s) => s.lit)).toBe(true)
+    expect(globe.props.spin).toBe(true)
+    expect(globe.props.ty).toBe(0.4)
+  })
+
+  it('shows a line to start from and the busiest countries, then the soonest events when the sheet is opened', async () => {
+    const { user } = setup()
+    expect(screen.getByRole('heading', { level: 2, name: 'Find your next event' })).toBeInTheDocument()
+    expect(screen.queryByText('Coming up')).not.toBeInTheDocument()
+    await expand(user)
+    expect(screen.getByText('Coming up')).toBeInTheDocument()
+    const rows = screen.getAllByRole('button', { name: /·/ })
+    expect(rows[0]).toHaveTextContent('Fishies')
+    expect(screen.queryByRole('group', { name: 'Busiest countries' })).toBeInTheDocument()
+    const chips = screen.getByRole('group', { name: 'Busiest countries' })
+    expect(within(chips).getByRole('button', { name: /United Kingdom/ })).toHaveTextContent('4')
+    expect(within(chips).getByRole('button', { name: /France/ })).toBeInTheDocument()
+  })
+
+  it('has no watch, profile or sign-in, which wait for a server', () => {
+    setup()
+    expect(screen.queryByRole('button', { name: /watch|profile|sign in/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('searching', () => {
+  it('suggests places and topics as you type', async () => {
+    const { user } = setup()
+    await user.type(search(user), 'lee')
+    const options = screen.getAllByRole('option')
+    expect(options[0]).toHaveTextContent('Leeds')
+    expect(options[0]).toHaveTextContent('United Kingdom')
+    expect(globe.props.spin).toBe(false)
+  })
+
+  it('goes to a suggested city: flies there and lists its events, with a way back up', async () => {
+    const { user } = setup()
+    await user.type(search(user), 'lee')
+    await user.click(screen.getByRole('option', { name: /Leeds/ }))
+    expect(globe.flyTo).toHaveBeenCalledWith(-1.55, 53.79, 250, 0.32)
+    expect(screen.getByRole('heading', { level: 2, name: 'Leeds' })).toBeInTheDocument()
+    expect(screen.getByText('Fishies')).toBeInTheDocument()
+    expect(screen.getByText('Hamlet')).toBeInTheDocument()
+    expect(screen.queryByText('Short films')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zoom out to United Kingdom' })).toBeInTheDocument()
+    expect(globe.props.ty).toBe(0.32)
+    expect(globe.props.spin).toBe(false)
+    // The rest stay on the map, dimmed.
+    expect(globe.props.shown.filter((s) => s.lit).map((s) => s.i)).toEqual([0, 1])
+    expect(globe.props.shown).toHaveLength(6)
+    expect(screen.getByRole('textbox', { name: /search a place/i })).toHaveValue('')
+  })
+
+  it('runs a question: a topic across the world', async () => {
+    const { user } = setup()
+    await user.type(search(user), 'show music{Enter}')
+    expect(screen.getByRole('heading', { level: 2, name: 'Music events' })).toBeInTheDocument()
+    expect(globe.flyTo).toHaveBeenCalledWith(-8, 30, 1, 0.32)
+    expect(globe.props.shown.filter((s) => s.lit).map((s) => s.i)).toEqual([0, 3])
+  })
+
+  it('says so when it does not understand', async () => {
+    const { user } = setup()
+    await user.type(search(user), 'qwertyuiop')
+    await user.click(screen.getByRole('option', { name: /Ask/ }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Not sure about that' })).toBeInTheDocument()
+  })
+
+  it('zooms with plain commands', async () => {
+    const { user } = setup()
+    globe.view.mockReturnValue({ lon: 10, lat: 20, zoom: 5 })
+    await user.type(search(user), 'zoom in{Enter}')
+    expect(globe.flyTo).toHaveBeenLastCalledWith(10, 20, 30, 0.4)
+    await user.type(search(user), 'zoom out{Enter}')
+    expect(globe.flyTo).toHaveBeenLastCalledWith(10, 20, 1, 0.4)
+  })
+
+  it('goes back to the world with the world button and with "reset"', async () => {
+    const { user } = setup()
+    await user.type(search(user), 'leeds{Enter}')
+    expect(screen.getByRole('heading', { level: 2, name: 'Leeds' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Zoom out to the whole world' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Find your next event' })).toBeInTheDocument()
+    expect(globe.flyTo).toHaveBeenLastCalledWith(-8, 30, 1, 0.4)
+    await user.type(search(user), 'london{Enter}')
+    await user.type(search(user), 'reset{Enter}')
+    expect(screen.getByRole('heading', { level: 2, name: 'Find your next event' })).toBeInTheDocument()
+  })
+})
+
+describe('the place the view is about', () => {
+  it('follows the globe once it settles zoomed in, and offers a way up', async () => {
+    const { user } = setup()
+    await act(async () => globe.props.onSettle({ lon: 10, lat: 50, zoom: 2.5 }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Europe' })).toBeInTheDocument()
+    await expand(user)
+    expect(screen.getByText('Fishies')).toBeInTheDocument()
+    await act(async () => globe.props.onSettle({ lon: -1.55, lat: 53.8, zoom: 400 }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Around Leeds' })).toBeInTheDocument()
+    expect(screen.getByText('2 events in view')).toBeInTheDocument()
+    // The way up flies out and returns to following the globe.
+    await user.click(screen.getByRole('button', { name: /^Zoom out to (?!the whole world)/ }))
+    expect(globe.flyTo).toHaveBeenCalled()
+  })
+
+  it('goes back to the world view when zoomed right out', async () => {
+    setup()
+    await act(async () => globe.props.onSettle({ lon: 10, lat: 50, zoom: 2.5 }))
+    await act(async () => globe.props.onSettle({ lon: 10, lat: 50, zoom: 1 }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Find your next event' })).toBeInTheDocument()
+  })
+})
+
+describe('tapping the globe', () => {
+  it('opens the city that was tapped, and collapses the sheet for bare globe', async () => {
+    setup()
+    await act(async () => globe.props.onTap({ lat: 53.8, lon: -1.55 }, 6))
+    expect(screen.getByRole('heading', { level: 2, name: 'Leeds' })).toBeInTheDocument()
+    expect(globe.flyTo).toHaveBeenCalledWith(-1.55, 53.79, 15, 0.32)
+    await act(async () => globe.props.onTap({ lat: 0, lon: -30 }, 6))
+    expect(globe.props.ty).toBe(0.4)
+  })
+})
+
+describe('an event', () => {
+  it('opens from the list: flies to it, takes it off the cluster layer, and shows its panel', async () => {
+    const { user } = setup()
+    await user.type(search(user), 'leeds{Enter}')
+    await user.click(screen.getByRole('button', { name: /Hamlet/ }))
+    expect(globe.props.selected).toBe(1)
+    expect(globe.props.shown.some((s) => s.i === 1)).toBe(false)
+    expect(globe.flyTo).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 90, 0.32)
+    expect(screen.getByRole('heading', { level: 2, name: 'Hamlet' })).toBeInTheDocument()
+    expect(screen.getByText('Sat 5 December 2026 · 19:30')).toBeInTheDocument()
+    expect(screen.getByText('At Playhouse, Leeds.')).toBeInTheDocument()
+    expect(screen.getByText(/Source: Data Thistle/)).toBeInTheDocument()
+    // The sheet shows the place the event is in, to go back to.
+    expect(screen.getByRole('button', { name: /Leeds/ })).toBeInTheDocument()
+  })
+
+  it('opens from a tap on its marker', async () => {
+    setup()
+    await act(async () => globe.props.onEvent(3))
+    expect(screen.getByRole('heading', { level: 2, name: 'Carols' })).toBeInTheDocument()
+    expect(globe.props.selected).toBe(3)
+  })
+
+  it('goes back to the list, and closes', async () => {
+    const { user } = setup()
+    await user.type(search(user), 'leeds{Enter}')
+    await user.click(screen.getByRole('button', { name: /Hamlet/ }))
+    await user.click(screen.getByRole('button', { name: 'Leeds' }))
+    expect(globe.props.selected).toBeNull()
+    expect(screen.getByRole('heading', { level: 2, name: 'Leeds' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Hamlet/ }))
+    await user.click(screen.getByRole('button', { name: 'Close panel' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Find your next event' })).toBeInTheDocument()
+  })
+
+  it('adds to the calendar with the event as a file, and says so', async () => {
+    const { user } = setup()
+    await act(async () => globe.props.onEvent(0))
+    await user.click(screen.getByRole('button', { name: 'Add to calendar' }))
+    expect(browser.downloadFile).toHaveBeenCalledWith('event.ics', expect.stringContaining('SUMMARY:Fishies'))
+    expect(screen.getByRole('status')).toHaveTextContent('Calendar file downloaded')
+  })
+
+  it('says when the file could not be made', async () => {
+    const { user } = setup()
+    browser.downloadFile.mockReturnValueOnce(false)
+    await act(async () => globe.props.onEvent(0))
+    await user.click(screen.getByRole('button', { name: 'Add to calendar' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Couldn’t create the calendar file')
+  })
+
+  it('shares, and says when it was copied instead', async () => {
+    const { user } = setup()
+    await act(async () => globe.props.onEvent(4))
+    await user.click(screen.getByRole('button', { name: 'Share' }))
+    expect(browser.shareOrCopy).toHaveBeenCalledWith({ title: 'Cheese fair', text: 'Cheese fair · Paris, France · Wed 3 February' })
+    expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument()
+  })
+
+  describe('with a list of dates', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('loads them after the globe is up, and lists them with calendar and share for each', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const load = vi.fn(async () => DATES)
+      const { user } = setup(load)
+      expect(load).not.toHaveBeenCalled()
+      await act(async () => globe.props.onEvent(0))
+      expect(screen.getByText('Loading dates…')).toBeInTheDocument()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(800)
+      })
+      expect(load).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('heading', { level: 3, name: '2 dates' })).toBeInTheDocument()
+      expect(screen.getByText('Wed 2 Dec 2026 · 23:30')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://example.com/d1')
+      await user.click(screen.getByRole('button', { name: /^Add to calendar: Fishies, Wed 9 Dec 2026/ }))
+      expect(browser.downloadFile).toHaveBeenCalledWith('event-2026-12-09.ics', expect.stringContaining('DTSTART:20261209T213000'))
+      await user.click(screen.getByRole('button', { name: /^Share: Fishies, Wed 2 Dec 2026/ }))
+      expect(browser.shareOrCopy).toHaveBeenCalledWith({ title: 'Fishies', text: 'Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30', url: 'https://example.com/d1' })
+    })
+
+    it('says when they could not load', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      setup(async () => {
+        throw new Error('offline')
+      })
+      await act(async () => globe.props.onEvent(0))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(800)
+      })
+      expect(screen.getByText('Dates unavailable right now')).toBeInTheDocument()
+    })
+
+    it('lists a cinema by film', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      setup(async () => DATES)
+      await act(async () => globe.props.onEvent(2))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(800)
+      })
+      expect(screen.getByRole('heading', { level: 3, name: 'Screenings · 2 listings' })).toBeInTheDocument()
+      expect(screen.getAllByText('Moonlight')).toHaveLength(2)
+    })
+  })
+})
+
+describe('topics', () => {
+  async function inUk() {
+    const ctx = setup()
+    await ctx.user.click(within(screen.getByRole('group', { name: 'Busiest countries' })).getByRole('button', { name: /United Kingdom/ }))
+    return ctx
+  }
+
+  it('filters to a family, then a kind of event, and shows only those on the map', async () => {
+    const { user } = await inUk()
+    const topics = screen.getByRole('group', { name: 'Topics' })
+    expect(within(topics).getByRole('button', { name: 'All 4' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(topics).getByRole('button', { name: 'Arts & culture 4' }))
+    expect(within(topics).getByRole('button', { name: 'Arts & culture 4' })).toHaveAttribute('aria-pressed', 'true')
+    const kinds = screen.getByRole('group', { name: 'Kinds of event' })
+    await user.click(within(kinds).getByRole('button', { name: 'Music 2' }))
+    expect(screen.queryByText('Hamlet')).not.toBeInTheDocument()
+    expect(screen.getByText('Carols')).toBeInTheDocument()
+    expect(globe.props.shown.map((s) => s.i)).toEqual([0, 3])
+    // Pressing it again clears the kind; All clears the family.
+    await user.click(within(kinds).getByRole('button', { name: 'Music 2' }))
+    expect(screen.getByText('Hamlet')).toBeInTheDocument()
+    await user.click(within(topics).getByRole('button', { name: 'All 4' }))
+    expect(screen.queryByRole('group', { name: 'Kinds of event' })).not.toBeInTheDocument()
+  })
+})
+
+describe('dates', () => {
+  it('starts on the whole year, and a month narrows the list and the map', async () => {
+    const { user } = setup()
+    const pill = screen.getByRole('button', { name: /^Dates: Next 12 months/ })
+    expect(pill).toHaveTextContent('Dec ’26 – Nov ’27')
+    await user.click(pill)
+    expect(pill).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('button', { name: 'Month' }))
+    expect(screen.getByRole('button', { name: /^Dates: December 2026/ })).toHaveTextContent('Dec')
+    expect(screen.queryByText('Short films')).not.toBeInTheDocument()
+    expect(globe.props.shown.map((s) => s.i)).toEqual([0, 1, 3])
+    expect(within(screen.getByRole('group', { name: 'Busiest countries' })).getByRole('button', { name: /United Kingdom/ })).toHaveTextContent('3')
+  })
+
+  it('moves by month with the keys, and back to the year', async () => {
+    const { user } = setup()
+    await expand(user)
+    await user.click(screen.getByRole('button', { name: /^Dates:/ }))
+    await user.click(screen.getByRole('button', { name: 'Month' }))
+    const slider = screen.getByRole('slider', { name: 'Month' })
+    slider.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(slider).toHaveAttribute('aria-valuenow', '1')
+    expect(slider).toHaveAttribute('aria-valuetext', 'January 2027')
+    expect(screen.getByText('Short films')).toBeInTheDocument()
+    expect(globe.props.shown.map((s) => s.i)).toEqual([2])
+    await user.keyboard('{End}')
+    expect(slider).toHaveAttribute('aria-valuetext', 'November 2027')
+    await user.click(screen.getByRole('button', { name: 'Year' }))
+    expect(globe.props.shown).toHaveLength(6)
+    // Back to Month remembers where it was.
+    await user.click(screen.getByRole('button', { name: 'Month' }))
+    expect(slider).toHaveAttribute('aria-valuetext', 'November 2027')
+  })
+
+  it('closes when idle, and when anything else is pressed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(<GlobeApp world={makeWorld()} config={config} loadDates={noDates} />)
+      const pill = screen.getByRole('button', { name: /^Dates:/ })
+      await user.click(pill)
+      expect(pill).toHaveAttribute('aria-expanded', 'true')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4100)
+      })
+      expect(pill).toHaveAttribute('aria-expanded', 'false')
+      await user.click(pill)
+      await user.click(screen.getByRole('textbox', { name: /search a place/i }))
+      expect(pill).toHaveAttribute('aria-expanded', 'false')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('my location', () => {
+  it('flies to the person and marks them on the map', async () => {
+    const { user } = setup()
+    browser.locate.mockResolvedValue({ lat: 53.4, lon: -2.2 })
+    await user.click(screen.getByRole('button', { name: 'Zoom to my location' }))
+    expect(globe.flyTo).toHaveBeenCalledWith(-2.2, 53.4, 90, 0.4)
+    expect(globe.props.me).toEqual({ lat: 53.4, lon: -2.2 })
+    // A second press goes straight back.
+    globe.flyTo.mockClear()
+    await user.click(screen.getByRole('button', { name: 'Zoom to my location' }))
+    expect(browser.locate).toHaveBeenCalledTimes(1)
+    expect(globe.flyTo).toHaveBeenCalledWith(-2.2, 53.4, 90, 0.4)
+  })
+
+  it('says why when it cannot', async () => {
+    const { user } = setup()
+    browser.locate.mockResolvedValueOnce('denied')
+    await user.click(screen.getByRole('button', { name: 'Zoom to my location' }))
+    expect(await screen.findByText(/Allow location access/)).toBeInTheDocument()
+    browser.locate.mockResolvedValueOnce('unavailable')
+    await user.click(screen.getByRole('button', { name: 'Zoom to my location' }))
+    expect(await screen.findByText('Location isn’t available on this device.')).toBeInTheDocument()
+    expect(globe.props.me).toBeNull()
+  })
+})
+
+describe('about', () => {
+  it('opens and closes, and credits the imagery, the listings and the version', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'About tellus' }))
+    const dialog = screen.getByRole('dialog', { name: 'About tellus' })
+    expect(within(dialog).getByRole('link', { name: 'Mapbox' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Data Thistle' })).toBeInTheDocument()
+    expect(within(dialog).getByText(/Version abc1234/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/owner/repo')
+    expect(globe.props.spin).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('the sheet', () => {
+  it('expands and collapses from its grip, by key or tap', async () => {
+    const { user } = setup()
+    const grip = screen.getByRole('button', { name: 'Drag to resize, tap to expand' })
+    grip.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Drag to resize, tap to collapse' })).toBeInTheDocument()
+    expect(globe.props.ty).toBe(0.32)
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Drag to resize, tap to expand' })).toBeInTheDocument()
+  })
+})
+
+describe('when the map cannot load', () => {
+  it('says so, and the events can still be browsed', async () => {
+    const { user } = setup()
+    await act(async () => globe.props.onError('Invalid token'))
+    expect(screen.getByRole('heading', { level: 1, name: 'The map couldn’t load' })).toBeInTheDocument()
+    expect(screen.getByText('Invalid token')).toBeInTheDocument()
+    await expand(user)
+    expect(screen.getByText('Fishies')).toBeInTheDocument()
+  })
+})

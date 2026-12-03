@@ -63,6 +63,11 @@ a {
   color: var(--color-muted);
 }
 
+.placeholder .note {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
 .placeholder footer {
   position: absolute;
   bottom: 16px;
