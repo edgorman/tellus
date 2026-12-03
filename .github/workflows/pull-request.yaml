@@ -1,0 +1,21 @@
+name: 'Pull Request'
+
+on:
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: pull-request-root-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  pull-request:
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+      statuses: write
+    uses: ./.github/workflows/reusable-pull-request.yaml

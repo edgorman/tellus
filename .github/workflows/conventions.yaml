@@ -1,0 +1,19 @@
+name: 'Conventions'
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: conventions-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  conventions:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-conventions.yaml

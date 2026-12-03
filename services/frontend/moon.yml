@@ -1,0 +1,64 @@
+$schema: '../../.moon/cache/schemas/project.json'
+language: 'typescript'
+layer: 'application'
+stack: 'frontend'
+tags: ['typescript']
+dependsOn: ['packages/api']
+
+toolchains:
+  typescript: false
+
+fileGroups:
+  sources: ['src/**/*', 'public/**/*', 'worker/**/*', 'e2e/**/*', 'index.html', 'vite.config.ts', 'playwright.config.ts', 'wrangler.jsonc']
+  configs: ['package.json', 'package-lock.json', 'tsconfig*.json', '.oxlintrc.json']
+
+tasks:
+  install:
+    command: 'npm ci'
+    inputs: ['package.json', 'package-lock.json']
+    options:
+      internal: true
+  lint:
+    command: 'npm run lint'
+    deps: ['install']
+    inputs: ['@group(sources)', '@group(configs)']
+  typecheck:
+    command: 'npx tsc -b'
+    deps: ['install']
+    inputs: ['@group(sources)', '@group(configs)']
+  test:
+    command: 'npm test'
+    deps: ['install']
+    inputs: ['@group(sources)', '@group(configs)', 'project://packages/api']
+  build:
+    command: 'npm run build'
+    deps: ['install']
+    inputs: ['@group(sources)', '@group(configs)']
+    outputs: ['dist']
+  dev:
+    command: 'npm run dev'
+    deps: ['install']
+    preset: 'server'
+  publish:
+    command: 'noop'
+    inputs:
+      - '@group(sources)'
+      - '@group(configs)'
+      - '/.github/actions/frontend-artifact/**/*'
+      - '/.github/actions/frontend-build/**/*'
+      - '/.github/actions/frontend-node/**/*'
+      - '/.github/actions/frontend-publish/**/*'
+    options:
+      cache: false
+
+  scan:
+    command: 'noop'
+    inputs:
+      - '@group(configs)'
+      - 'project://packages/api'
+      - '/.prototools'
+      - '/.github/actions/frontend-node/**/*'
+      - '/.github/workflows/security.yaml'
+      - '/.github/scripts/advisory.sh'
+    options:
+      cache: false

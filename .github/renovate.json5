@@ -1,0 +1,180 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+  ],
+  semanticCommits: 'enabled',
+  semanticCommitType: 'build',
+  semanticCommitScope: 'deps',
+  dependencyDashboard: {
+    enabled: true,
+  },
+  prConcurrentLimit: 0,
+  prHourlyLimit: 0,
+  customManagers: [
+    {
+      // A project made from the template calls its reusable workflows pinned to a commit on main
+      // (docs/decisions/0005-ci.md).
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^\\.github/workflows/[^/]+\\.ya?ml$/',
+      ],
+      matchStrings: [
+        'uses: (?<depName>[\\w.-]+/[\\w.-]+)/\\.github/workflows/reusable-[^@\\s]+@(?<currentDigest>[0-9a-f]{40}) # (?<currentValue>main)',
+      ],
+      datasourceTemplate: 'git-refs',
+      packageNameTemplate: 'https://github.com/{{{depName}}}',
+    },
+    {
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^\\.prototools$/',
+        '/\\.ya?ml$/',
+        '/\\.sh$/',
+      ],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\n[^\\n]*?[@=:]\\s*["\']?(?<currentValue>v?\\d+(?:\\.\\d+)*)',
+      ],
+    },
+  ],
+  packageRules: [
+    {
+      matchManagers: [
+        'custom.regex',
+      ],
+      matchDatasources: [
+        'git-refs',
+      ],
+      groupName: 'template',
+      labels: [
+        'ci',
+      ],
+    },
+    {
+      matchManagers: [
+        'github-actions',
+      ],
+      // The template's workflows pinned to main belong to the manager above.
+      matchCurrentValue: 'main',
+      enabled: false,
+    },
+    {
+      matchManagers: [
+        'github-actions',
+      ],
+      groupName: 'ci-deps',
+      labels: [
+        'ci',
+      ],
+    },
+    {
+      matchManagers: [
+        'terraform',
+      ],
+      groupName: 'infrastructure-deps',
+      labels: [
+        'infrastructure',
+      ],
+    },
+    {
+      matchManagers: [
+        'npm',
+      ],
+      matchFileNames: [
+        'services/frontend/**',
+      ],
+      groupName: 'frontend-deps',
+      labels: [
+        'frontend',
+      ],
+    },
+    {
+      matchManagers: [
+        'npm',
+      ],
+      matchFileNames: [
+        'packages/api/**',
+      ],
+      groupName: 'ci-deps',
+      labels: [
+        'ci',
+      ],
+    },
+    {
+      matchManagers: [
+        'gomod',
+      ],
+      groupName: 'backend-deps',
+      labels: [
+        'backend',
+      ],
+    },
+    {
+      matchManagers: [
+        'custom.regex',
+      ],
+      groupName: 'ci-deps',
+      labels: [
+        'ci',
+      ],
+    },
+    {
+      matchDatasources: [
+        'docker',
+      ],
+      pinDigests: true,
+      groupName: 'backend-deps',
+      labels: [
+        'backend',
+      ],
+    },
+    {
+      matchPackageNames: [
+        'go',
+        'golang',
+      ],
+      matchDatasources: [
+        'golang-version',
+        'docker',
+        'go',
+      ],
+      groupName: 'backend-deps',
+      labels: [
+        'backend',
+      ],
+    },
+    {
+      matchPackageNames: [
+        'hashicorp/terraform',
+      ],
+      groupName: 'infrastructure-deps',
+      labels: [
+        'infrastructure',
+      ],
+    },
+    {
+      matchPackageNames: [
+        'npm',
+      ],
+      matchUpdateTypes: [
+        'major',
+      ],
+      enabled: false,
+    },
+    {
+      matchManagers: [
+        'npm',
+      ],
+      matchFileNames: [
+        'packages/api/**',
+      ],
+      matchPackageNames: [
+        'typescript',
+      ],
+      matchUpdateTypes: [
+        'major',
+      ],
+      enabled: false,
+    },
+  ],
+}

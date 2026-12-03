@@ -1,0 +1,53 @@
+
+resource "google_secret_manager_secret" "github_provider_token" {
+  project   = google_project.project.project_id
+  secret_id = "github_provider_token"
+
+  replication {
+    auto {}
+  }
+
+  depends_on = [google_project_service.services]
+}
+
+resource "google_secret_manager_secret_version" "github_provider_token_v1" {
+  secret                 = google_secret_manager_secret.github_provider_token.id
+  secret_data_wo         = var.github_provider_token
+  secret_data_wo_version = "1"
+}
+
+resource "google_secret_manager_secret_iam_member" "github_provider_token_accessors" {
+  for_each = {
+    deploy   = google_service_account.github_deploy.email
+    renovate = google_service_account.github_renovate.email
+  }
+
+  project   = google_project.project.project_id
+  secret_id = google_secret_manager_secret.github_provider_token.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${each.value}"
+}
+
+resource "google_secret_manager_secret" "cloudflare_api_token" {
+  project   = google_project.project.project_id
+  secret_id = "cloudflare_api_token"
+
+  replication {
+    auto {}
+  }
+
+  depends_on = [google_project_service.services]
+}
+
+resource "google_secret_manager_secret_version" "cloudflare_api_token_v1" {
+  secret                 = google_secret_manager_secret.cloudflare_api_token.id
+  secret_data_wo         = var.cloudflare_api_token
+  secret_data_wo_version = "1"
+}
+
+resource "google_secret_manager_secret_iam_member" "cloudflare_api_token_accessors" {
+  project   = google_project.project.project_id
+  secret_id = google_secret_manager_secret.cloudflare_api_token.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.github_deploy.email}"
+}

@@ -1,0 +1,10 @@
+$schema: './cache/schemas/toolchains.json'
+go: {}
+javascript:
+  packageManager: 'npm'
+  inferTasksFromScripts: false
+  installDependencies: false
+  syncPackageManagerField: false
+  syncProjectWorkspaceDependencies: false
+node: {}
+npm: {}

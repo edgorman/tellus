@@ -1,0 +1,90 @@
+name: 'Frontend Deploy'
+description: 'Deploys an already-built frontend, with its Worker, to Cloudflare Workers'
+
+inputs:
+  cloudflare_api_token:
+    description: 'Cloudflare API token, read from Secret Manager by the calling job'
+    required: true
+  cloudflare_account_id:
+    description: 'The Cloudflare account id, the CLOUDFLARE_ACCOUNT_ID repository variable. Not a secret.'
+    required: true
+  cloudflare_project_name:
+    description: 'Name of the Cloudflare Worker to deploy to'
+    required: true
+  dist_directory:
+    description: 'Directory of already-built static files to deploy, relative to services/frontend'
+    required: false
+    default: 'dist'
+  backend_url:
+    description: 'Base URL of the backend service, written into config.json for the Worker to proxy /api to. Omit to deploy the build unmodified.'
+    required: false
+    default: ''
+  invoker_key:
+    description: 'JSON key of the environment''s worker-<env> service account, set as the Worker secret GCP_INVOKER_KEY so it can invoke the private backend. Read from Secret Manager by the calling job.'
+    required: true
+  version:
+    description: 'Release tag written into config.json for the app to display and link to its GitHub release - on staging the short commit SHA (staging runs a commit, not a release), on production the tag actually promoted. Omit to leave it out of config.json.'
+    required: false
+    default: ''
+  commit:
+    description: 'Commit SHA being deployed, recorded as the Worker version''s message. Defaults to the workflow''s commit.'
+    required: false
+    default: ${{ github.sha }}
+  environment:
+    description: 'Environment name written into config.json - "staging" or "production". Omit to leave it out of config.json.'
+    required: false
+    default: ''
+  site_url:
+    description: 'Canonical (production) URL of the site, the PRODUCTION_URL repository variable on every environment, written into config.json for canonical links and the Worker. Omit to leave it out of config.json.'
+    required: false
+    default: ''
+  site_name:
+    description: 'Display name of the site (the SITE_NAME repository variable), written into config.json. Omit to leave it out of config.json.'
+    required: false
+    default: ''
+
+runs:
+  using: "composite"
+  steps:
+    - name: Write Runtime Config
+      shell: bash
+      env:
+        BACKEND_URL: ${{ inputs.backend_url }}
+        VERSION: ${{ inputs.version }}
+        ENVIRONMENT: ${{ inputs.environment }}
+        SITE_URL: ${{ inputs.site_url }}
+        SITE_NAME: ${{ inputs.site_name }}
+        GITHUB_REPO: ${{ github.repository }}
+        CONFIG_PATH: services/frontend/${{ inputs.dist_directory }}/config.json
+      run: |
+        jq -n \
+          --arg backendUrl "$BACKEND_URL" \
+          --arg version "$VERSION" \
+          --arg environment "$ENVIRONMENT" \
+          --arg siteUrl "$SITE_URL" \
+          --arg siteName "$SITE_NAME" \
+          --arg githubRepo "$GITHUB_REPO" \
+          '{backendUrl: $backendUrl, version: $version, environment: $environment, siteUrl: $siteUrl, siteName: $siteName, githubRepo: $githubRepo} | with_entries(select(.value != ""))' \
+          > "$CONFIG_PATH"
+
+    - name: Write Worker Secrets
+      shell: bash
+      env:
+        INVOKER_KEY: ${{ inputs.invoker_key }}
+      run: |
+        jq -n --arg key "$INVOKER_KEY" '{GCP_INVOKER_KEY: $key}' > "$RUNNER_TEMP/worker-secrets.json"
+
+    - name: Deploy to Cloudflare Workers
+      uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+      with:
+        apiToken: ${{ inputs.cloudflare_api_token }}
+        accountId: ${{ inputs.cloudflare_account_id }}
+        workingDirectory: services/frontend
+        # renovate: datasource=npm depName=wrangler
+        wranglerVersion: '4.163.0'
+        command: deploy --name ${{ inputs.cloudflare_project_name }} --assets ${{ inputs.dist_directory }} --message ${{ inputs.commit }} --secrets-file ${{ runner.temp }}/worker-secrets.json${{ inputs.version != '' && format(' --tag {0}', inputs.version) || '' }}
+
+    - name: Remove Worker Secrets
+      if: always()
+      shell: bash
+      run: rm -f "$RUNNER_TEMP/worker-secrets.json"

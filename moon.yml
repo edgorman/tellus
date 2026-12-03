@@ -1,0 +1,98 @@
+$schema: './.moon/cache/schemas/project.json'
+workspace:
+  inheritedTasks:
+    include: []
+
+tasks:
+  dev:
+    description: 'The Firestore emulator for `moon run :dev`, which also starts the backend and frontend'
+    command: 'gcloud --quiet emulators firestore start --host-port=127.0.0.1:8081'
+    preset: 'server'
+
+  wire-types:
+    script: |
+      if grep -n '^export interface' services/frontend/src/lib/api.ts; then
+        echo "::error file=services/frontend/src/lib/api.ts::api.ts declares a hand-written interface - wire types must come from src/gen (docs/decisions/0002-api-contract.md)."
+        exit 1
+      fi
+      if grep -rn 'json:"' services/backend/internal/service --include='*.go' | grep -v '_test.go'; then
+        echo "::error::internal/service declares a hand-written json-tagged struct - wire types must come from packages/api (docs/decisions/0002-api-contract.md)."
+        exit 1
+      fi
+    inputs:
+      - '/services/frontend/src/lib/api.ts'
+      - '/services/backend/internal/service/**/*.go'
+
+  projects-covered:
+    description: 'Every services/* and packages/* folder is a moon project'
+    script: |
+      missing=0
+      for dir in services/*/ packages/*/; do
+        dir="${dir%/}"
+        if [ ! -f "$dir/moon.yml" ]; then
+          echo "::error file=$dir::${dir} has no moon.yml - every services/* and packages/* folder must be a moon project."
+          missing=1
+        fi
+      done
+      exit "$missing"
+    inputs:
+      - '/services/**/*'
+      - '/packages/**/*'
+      - '/.moon/workspace.yml'
+
+  go-version-sync:
+    description: '.prototools go pin matches services/backend/go.mod'
+    script: |
+      prototools_go="$(grep -E '^go = ' .prototools | sed -E 's/^go = "([^"]+)".*/\1/')"
+      gomod_go="$(grep -E '^go ' services/backend/go.mod | awk '{print $2}')"
+      if [ "$prototools_go" != "$gomod_go" ]; then
+        echo "::error file=.prototools::.prototools pins go ${prototools_go} but services/backend/go.mod requires go ${gomod_go} - keep them in sync."
+        exit 1
+      fi
+    inputs:
+      - '/.prototools'
+      - '/services/backend/go.mod'
+
+  decision-links:
+    description: 'Every decision record linked from a Markdown file exists'
+    script: |
+      missing=0
+      while IFS=: read -r file link; do
+        if [ ! -f "docs/decisions/${link#decisions/}" ]; then
+          echo "::error file=$file::links ${link}, which does not exist in docs/decisions/."
+          missing=1
+        fi
+      done < <(grep -rEo --include='*.md' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.template 'decisions/[0-9]{4}-[a-z0-9-]+\.md' . | sed 's|^\./||')
+      exit "$missing"
+    inputs:
+      - '/**/*.md'
+      - '!/CHANGELOG.md'
+
+  scan-workflows:
+    command: 'noop'
+    inputs:
+      - '/.github/workflows/**/*'
+      - '/.github/actions/**/*'
+      - '/.github/scripts/**/*'
+    options:
+      cache: false
+
+  scan-secrets:
+    command: 'noop'
+    inputs:
+      - '/**/*'
+      - '!/CHANGELOG.md'
+      - '!/.github/.release-please-manifest.json'
+      - '!/docs/**/*'
+      - '!/**/*.md'
+    options:
+      cache: false
+
+  markdown-lint:
+    description: 'Markdown files pass markdownlint'
+    # renovate: datasource=npm depName=markdownlint-cli2
+    command: 'npx --yes markdownlint-cli2@0.24.1 "**/*.md"'
+    inputs:
+      - '/**/*.md'
+      - '!/CHANGELOG.md'
+      - '/.markdownlint-cli2.jsonc'

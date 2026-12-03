@@ -1,0 +1,4 @@
+$schema: '../cache/schemas/tasks.json'
+
+implicitInputs:
+  - 'moon.yml'
