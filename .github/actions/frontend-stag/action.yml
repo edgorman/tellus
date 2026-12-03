@@ -21,6 +21,10 @@ inputs:
   site_name:
     description: 'Display name of the site, the SITE_NAME repository variable'
     required: true
+  mapbox_access_token:
+    description: 'Mapbox public access token, the MAPBOX_ACCESS_TOKEN repository variable. Not a secret.'
+    required: false
+    default: ''
 
 runs:
   using: "composite"
@@ -46,3 +50,4 @@ runs:
         environment: 'staging'
         site_url: ${{ inputs.site_url }}
         site_name: ${{ inputs.site_name }}
+        mapbox_access_token: ${{ inputs.mapbox_access_token }}

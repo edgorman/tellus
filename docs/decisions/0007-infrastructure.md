@@ -28,7 +28,7 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
 - **Bootstrap is one command**, `./infrastructure/bootstrap.sh`, and the only Terraform run by hand ([getting started](../getting-started.md)). It:
   1. Checks `gh`, `gcloud`, `terraform`, `jq` and `make`, and their sign-ins.
   2. Asks for the project, region, names and domain. It creates the project and links billing if the project doesn't exist.
-  3. Links to the two credentials and reads them: a fine-grained PAT (read and write on Variables, Contents, Pull requests, Workflows, Issues and Commit statuses) and a Cloudflare token (Workers Scripts edit, plus zone DNS and routes edit with a domain).
+  3. Links to the credentials and reads them: a fine-grained PAT (read and write on Variables, Contents, Pull requests, Workflows, Issues and Commit statuses) and a Cloudflare token (Workers Scripts edit, plus zone DNS and routes edit with a domain), and optionally a Mapbox public token, which is not a secret and goes in root's tfvars and the `MAPBOX_ACCESS_TOKEN` Actions variable.
   4. Writes `infrastructure/config/root` and the owner in `CODEOWNERS`.
   5. Runs root's `make init`, which applies with local state through an ignored `backend_override.tf`, then migrates the state into the bucket it created. It skips this when that state is already in the bucket, so a failed run can be repeated.
 

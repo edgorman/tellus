@@ -119,6 +119,7 @@ locals {
     GCP_REGION                 = var.gcp_region
     APP_NAME                   = var.app_name
     SITE_NAME                  = var.site_name
+    MAPBOX_ACCESS_TOKEN        = var.mapbox_access_token
     STAGING_URL                = "https://${local.frontend_hosts["stag"]}"
     PRODUCTION_URL             = "https://${local.frontend_hosts["prod"]}"
   }

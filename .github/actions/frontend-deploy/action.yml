@@ -35,6 +35,10 @@ inputs:
     description: 'Display name of the site (the SITE_NAME repository variable), written into config.json. Omit to leave it out of config.json.'
     required: false
     default: ''
+  mapbox_access_token:
+    description: 'Mapbox public access token (the MAPBOX_ACCESS_TOKEN repository variable), written into config.json. Not a secret. Omit to leave it out of config.json.'
+    required: false
+    default: ''
 
 runs:
   using: "composite"
@@ -46,6 +50,7 @@ runs:
         ENVIRONMENT: ${{ inputs.environment }}
         SITE_URL: ${{ inputs.site_url }}
         SITE_NAME: ${{ inputs.site_name }}
+        MAPBOX_ACCESS_TOKEN: ${{ inputs.mapbox_access_token }}
         GITHUB_REPO: ${{ github.repository }}
         CONFIG_PATH: services/frontend/${{ inputs.dist_directory }}/config.json
       run: |
@@ -54,8 +59,9 @@ runs:
           --arg environment "$ENVIRONMENT" \
           --arg siteUrl "$SITE_URL" \
           --arg siteName "$SITE_NAME" \
+          --arg mapboxAccessToken "$MAPBOX_ACCESS_TOKEN" \
           --arg githubRepo "$GITHUB_REPO" \
-          '{version: $version, environment: $environment, siteUrl: $siteUrl, siteName: $siteName, githubRepo: $githubRepo} | with_entries(select(.value != ""))' \
+          '{version: $version, environment: $environment, siteUrl: $siteUrl, siteName: $siteName, mapboxAccessToken: $mapboxAccessToken, githubRepo: $githubRepo} | with_entries(select(.value != ""))' \
           > "$CONFIG_PATH"
 
     - name: Deploy to Cloudflare Workers

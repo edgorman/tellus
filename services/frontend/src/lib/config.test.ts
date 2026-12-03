@@ -21,6 +21,7 @@ describe('resolveConfig', () => {
       environment: 'staging',
       siteUrl: 'https://staging.example.com',
       siteName: 'Example',
+      mapboxAccessToken: 'pk.test',
       githubRepo: 'owner/repo',
     }
     mockFetch(() => Promise.resolve({ ok: true, json: () => Promise.resolve(config) }))

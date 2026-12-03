@@ -57,6 +57,12 @@ variable "site_name" {
   type        = string
 }
 
+variable "mapbox_access_token" {
+  description = "Mapbox public access token (pk.*) for the globe. Not a secret, because the browser sends it, so restrict it to the site's URLs in Mapbox"
+  type        = string
+  default     = ""
+}
+
 variable "cloudflare_zone" {
   description = "Cloudflare zone the frontend hostnames live in"
   type        = string

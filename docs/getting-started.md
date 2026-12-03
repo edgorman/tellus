@@ -21,12 +21,13 @@ From the repository root:
 ./infrastructure/bootstrap.sh
 ```
 
-The script asks for the project, region, names and an optional domain. If the project doesn't exist, it creates it and links billing. It then prints a link for each of the two credentials it needs:
+The script asks for the project, region, names and an optional domain. If the project doesn't exist, it creates it and links billing. It then prints a link for each credential it needs:
 
 | Credential | Where | Kept in |
 | --- | --- | --- |
 | GitHub fine-grained token | GitHub, **Personal access tokens** | Secret Manager |
 | Cloudflare API token | Cloudflare, **API tokens** | Secret Manager |
+| Mapbox public access token (optional) | Mapbox, **Access tokens** | `infrastructure/config/root/terraform.tfvars` (not a secret) |
 
 The script then:
 

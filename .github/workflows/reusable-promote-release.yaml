@@ -81,3 +81,4 @@ jobs:
           environment: 'production'
           site_url: ${{ vars.PRODUCTION_URL }}
           site_name: ${{ vars.SITE_NAME }}
+          mapbox_access_token: ${{ vars.MAPBOX_ACCESS_TOKEN }}

@@ -9,3 +9,4 @@ cloudflare_account_id = "your-cloudflare-account-id"
 
 site_name = "My App"
 
+mapbox_access_token = ""

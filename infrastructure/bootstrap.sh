@@ -62,10 +62,16 @@ Two credentials come next. Neither is stored in the repository: Terraform puts t
 Without a zone, each Worker is served at <name>.<your-subdomain>.workers.dev, so the Cloudflare account needs a
 workers.dev subdomain: dashboard, Workers & Pages, and set one if it has none.
 
+The globe also needs a Mapbox public access token (starts with pk.). It is not a secret, because the browser sends
+it, so restrict it to your site's URLs in Mapbox. You can leave it blank and add it later in
+infrastructure/config/root/terraform.tfvars.
+  https://account.mapbox.com/access-tokens/
+
 EOF
 ask_secret github_token 'GitHub token'
 ask_secret cloudflare_token 'Cloudflare API token'
 ask cloudflare_account 'Cloudflare account id (in the dashboard URL)'
+ask mapbox_token 'Mapbox public access token (blank to add later)'
 
 hostnames='{}'
 [ -n "$prod_host" ] && hostnames=$(jq -nc --arg p "$prod_host" --arg s "$stag_host" '{prod: $p} + (if $s == "" then {} else {stag: $s} end)')
@@ -83,6 +89,8 @@ cloudflare_zone       = "$zone"
 frontend_hostnames    = $(jq -r 'to_entries | "{" + (map("\(.key) = \"\(.value)\"") | join(", ")) + "}"' <<<"$hostnames")
 
 site_name = "$site_name"
+
+mapbox_access_token = "$mapbox_token"
 EOF
 printf 'bucket = "%s-terraform-state"\nprefix = "root"\n' "$project" >infrastructure/config/root/terraform.tfbackend
 
