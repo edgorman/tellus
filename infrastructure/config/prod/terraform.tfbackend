@@ -1,2 +1,0 @@
-bucket = "myapp-terraform-state"
-prefix = "prod"

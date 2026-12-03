@@ -6,7 +6,7 @@ export interface RuntimeConfig {
   githubRepo?: string
 }
 
-export const DEFAULT_SITE_NAME = 'My App'
+export const DEFAULT_SITE_NAME = 'tellus'
 
 function nonEmpty(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined

@@ -9,7 +9,6 @@ tasks:
       - 'terraform.tfbackend'
       - 'terraform.tfvars'
       - 'project://infra-root'
-      - '/infrastructure/env/services.auto.tfvars.json'
       - '/.github/actions/terraform-plan/**/*'
       - '/.github/workflows/pull-request.yaml'
     options:

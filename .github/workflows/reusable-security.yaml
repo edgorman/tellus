@@ -10,11 +10,9 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      go: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').go }}
       frontend: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').frontend }}
       workflows: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').workflows }}
       terraform: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').terraform }}
-      image: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').image }}
       secrets: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').secrets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -33,42 +31,10 @@ jobs:
         uses: ./.template/.github/actions/moon-affected
         with:
           tasks: |
-            go=services/backend:scan-go
-            image=services/backend:scan-image
             frontend=services/frontend:scan
             workflows=root:scan-workflows
             secrets=root:scan-secrets
-            terraform=infra-root:scan infra-env:scan
-
-  go:
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
-          persist-credentials: false
-      - uses: ./.template/.github/actions/setup-moon
-        with:
-          auto-install: true
-      - name: Install scanners
-        run: |
-          # renovate: datasource=go depName=golang.org/x/vuln
-          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-          # renovate: datasource=go depName=github.com/securego/gosec/v2
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: govulncheck
-        working-directory: services/backend
-        run: ../../.template/.github/scripts/advisory.sh govulncheck 3 govulncheck ./...
-      - name: gosec
-        working-directory: services/backend
-        run: ../../.template/.github/scripts/advisory.sh gosec 1 gosec -no-fail ./...
+            terraform=infra-root:scan
 
   frontend:
     needs: changes
@@ -146,20 +112,6 @@ jobs:
         with:
           scan-type: config
           scan-ref: infrastructure
-          exit-code: '0'
-
-  image:
-    needs: changes
-    if: needs.changes.outputs.image == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Build the backend image
-        run: docker build -t backend:scan services/backend
-      - name: trivy image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: backend:scan
           exit-code: '0'
 
   secrets:

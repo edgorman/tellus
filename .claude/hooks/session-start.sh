@@ -64,7 +64,4 @@ fi
 echo 'export MOON_PLUGINS_USE_URL_DIST=true' >>"$CLAUDE_ENV_FILE"
 echo 'export MOON_TOOLCHAIN_FORCE_GLOBALS=true' >>"$CLAUDE_ENV_FILE"
 
-(cd services/backend && go mod download)
-
 (cd services/frontend && npm ci)
-(cd packages/api && npm ci)

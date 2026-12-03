@@ -3,7 +3,6 @@ language: 'typescript'
 layer: 'application'
 stack: 'frontend'
 tags: ['typescript']
-dependsOn: ['packages/api']
 
 toolchains:
   typescript: false
@@ -29,7 +28,7 @@ tasks:
   test:
     command: 'npm test'
     deps: ['install']
-    inputs: ['@group(sources)', '@group(configs)', 'project://packages/api']
+    inputs: ['@group(sources)', '@group(configs)']
   build:
     command: 'npm run build'
     deps: ['install']
@@ -55,7 +54,6 @@ tasks:
     command: 'noop'
     inputs:
       - '@group(configs)'
-      - 'project://packages/api'
       - '/.prototools'
       - '/.github/actions/frontend-node/**/*'
       - '/.github/workflows/security.yaml'

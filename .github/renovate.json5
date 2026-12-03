@@ -90,57 +90,11 @@
     },
     {
       matchManagers: [
-        'npm',
-      ],
-      matchFileNames: [
-        'packages/api/**',
-      ],
-      groupName: 'ci-deps',
-      labels: [
-        'ci',
-      ],
-    },
-    {
-      matchManagers: [
-        'gomod',
-      ],
-      groupName: 'backend-deps',
-      labels: [
-        'backend',
-      ],
-    },
-    {
-      matchManagers: [
         'custom.regex',
       ],
       groupName: 'ci-deps',
       labels: [
         'ci',
-      ],
-    },
-    {
-      matchDatasources: [
-        'docker',
-      ],
-      pinDigests: true,
-      groupName: 'backend-deps',
-      labels: [
-        'backend',
-      ],
-    },
-    {
-      matchPackageNames: [
-        'go',
-        'golang',
-      ],
-      matchDatasources: [
-        'golang-version',
-        'docker',
-        'go',
-      ],
-      groupName: 'backend-deps',
-      labels: [
-        'backend',
       ],
     },
     {
@@ -155,21 +109,6 @@
     {
       matchPackageNames: [
         'npm',
-      ],
-      matchUpdateTypes: [
-        'major',
-      ],
-      enabled: false,
-    },
-    {
-      matchManagers: [
-        'npm',
-      ],
-      matchFileNames: [
-        'packages/api/**',
-      ],
-      matchPackageNames: [
-        'typescript',
       ],
       matchUpdateTypes: [
         'major',

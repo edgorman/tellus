@@ -9,5 +9,3 @@ cloudflare_account_id = "your-cloudflare-account-id"
 
 site_name = "My App"
 
-google_client_id = ""
-

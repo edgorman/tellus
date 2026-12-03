@@ -15,7 +15,7 @@ variable "app_name" {
 }
 
 variable "environments" {
-  description = "Environment names, each with a Firestore database and a Worker"
+  description = "Environment names, each with a Worker"
   type        = list(string)
   default     = ["stag", "prod"]
 
@@ -52,12 +52,6 @@ variable "cloudflare_api_token" {
   sensitive   = true
 }
 
-variable "google_client_id" {
-  description = "Google OAuth client id for sign-in"
-  type        = string
-  default     = ""
-}
-
 variable "site_name" {
   description = "Display name of the site"
   type        = string
@@ -73,12 +67,6 @@ variable "frontend_hostnames" {
   description = "Frontend hostname of each environment"
   type        = map(string)
   default     = {}
-}
-
-variable "backend_registry_keep_count" {
-  description = "Image versions the backend repository keeps"
-  type        = number
-  default     = 30
 }
 
 variable "frontend_retention_days" {

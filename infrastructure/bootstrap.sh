@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One-command bootstrap of a repository made from the template (docs/decisions/0007-infrastructure.md).
-# Run from the repository root of your new repository: ./infrastructure/bootstrap.sh
+# One-command bootstrap of the GCP project and the Cloudflare Workers (docs/decisions/0007-infrastructure.md).
+# Run it once, by hand, from the repository root: ./infrastructure/bootstrap.sh
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -27,15 +27,13 @@ ask_secret() { # ask_secret VAR "Question"
 repo_json=$(gh repo view --json owner,name)
 owner=$(jq -r .owner.login <<<"$repo_json")
 repo=$(jq -r .name <<<"$repo_json")
-template=$(gh api "repos/$owner/$repo" --jq '.template_repository.full_name // empty')
-echo "Bootstrapping $owner/$repo${template:+, made from $template}."
+echo "Bootstrapping $owner/$repo."
 echo
 
-ask project 'GCP project id' "$repo"
+ask project 'GCP project id (globally unique)' "$repo"
 ask region 'GCP region' 'europe-west1'
 ask app_name 'App name (lowercase, hyphens; names the Workers)' "$repo"
 ask site_name 'Site name (shown in titles)' "$repo"
-ask alert_email 'Email for monitoring alerts (blank for none)'
 ask zone 'Cloudflare zone, e.g. example.com (blank to serve on workers.dev)'
 prod_host='' stag_host=''
 if [ -n "$zone" ]; then
@@ -53,26 +51,24 @@ fi
 
 cat <<EOF
 
-Three credentials come next. Neither token is stored in the repository: Terraform puts them in Secret Manager.
+Two credentials come next. Neither is stored in the repository: Terraform puts them in Secret Manager.
 
-1. A Google OAuth client (type Web application) with JavaScript origins http://localhost:5173 and your site URLs:
-   https://console.cloud.google.com/auth/clients/create?project=$project
-2. A fine-grained GitHub token for $owner/$repo with read and write on Variables, Contents, Pull requests,
+1. A fine-grained GitHub token for $owner/$repo with read and write on Variables, Contents, Pull requests,
    Workflows, Issues and Commit statuses:
    https://github.com/settings/personal-access-tokens/new
-3. A Cloudflare API token with Workers Scripts edit${zone:+, plus Zone DNS edit and Workers Routes edit on $zone}:
+2. A Cloudflare API token with Workers Scripts edit${zone:+, plus Zone DNS edit and Workers Routes edit on $zone}:
    https://dash.cloudflare.com/profile/api-tokens
 
+Without a zone, each Worker is served at <name>.<your-subdomain>.workers.dev, so the Cloudflare account needs a
+workers.dev subdomain: dashboard, Workers & Pages, and set one if it has none.
+
 EOF
-ask client_id 'Google OAuth client id'
 ask_secret github_token 'GitHub token'
 ask_secret cloudflare_token 'Cloudflare API token'
 ask cloudflare_account 'Cloudflare account id (in the dashboard URL)'
 
 hostnames='{}'
 [ -n "$prod_host" ] && hostnames=$(jq -nc --arg p "$prod_host" --arg s "$stag_host" '{prod: $p} + (if $s == "" then {} else {stag: $s} end)')
-emails='[]'
-[ -n "$alert_email" ] && emails=$(jq -nc --arg e "$alert_email" '[$e]')
 
 cat >infrastructure/config/root/terraform.tfvars <<EOF
 gcp_project_id          = "$project"
@@ -87,39 +83,13 @@ cloudflare_zone       = "$zone"
 frontend_hostnames    = $(jq -r 'to_entries | "{" + (map("\(.key) = \"\(.value)\"") | join(", ")) + "}"' <<<"$hostnames")
 
 site_name = "$site_name"
-
-google_client_id = "$client_id"
 EOF
-for env in stag prod; do
-  cat >"infrastructure/config/$env/terraform.tfvars" <<EOF
-gcp_project_id = "$project"
-gcp_region     = "$region"
-environment    = "$env"
-
-alert_notification_emails = $(jq -r 'map("\"\(.)\"") | "[" + join(", ") + "]"' <<<"$emails")
-EOF
-done
-for env in root stag prod; do
-  printf 'bucket = "%s-terraform-state"\nprefix = "%s"\n' "$project" "$env" >"infrastructure/config/$env/terraform.tfbackend"
-done
+printf 'bucket = "%s-terraform-state"\nprefix = "root"\n' "$project" >infrastructure/config/root/terraform.tfbackend
 
 terraform fmt -recursive infrastructure/config >/dev/null
 
-sed -i.bak -e "s/^  name: .*/  name: $repo/" -e 's/^  is_template: true/  is_template: false/' .github/settings.yml
 sed -i.bak -E "s/@[A-Za-z0-9-]+/@$owner/g" .github/CODEOWNERS
-rm -f .github/settings.yml.bak .github/CODEOWNERS.bak
-
-if [ -n "$template" ]; then
-  # Call the template's workflows and actions instead of keeping copies (docs/decisions/0005-ci.md).
-  sha=$(git ls-remote "https://github.com/$template" refs/heads/main | cut -f1)
-  for caller in .github/workflows/*.yaml; do
-    case "$caller" in */reusable-*) continue ;; esac
-    sed -i.bak -E "s#uses: \./\.github/workflows/(reusable-[^ ]+\.yaml)#uses: $template/.github/workflows/\1@$sha \# main#" "$caller"
-    rm -f "$caller.bak"
-  done
-  git rm -rq --ignore-unmatch .github/workflows/reusable-*.yaml .github/actions .github/scripts
-  echo "Workflows now call $template at $sha; Renovate keeps that pin current."
-fi
+rm -f .github/CODEOWNERS.bak
 
 echo
 if gcloud storage ls "gs://$project-terraform-state/root/default.tfstate" >/dev/null 2>&1; then

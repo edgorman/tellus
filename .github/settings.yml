@@ -1,9 +1,9 @@
 
 repository:
-  name: webapp-template
-  description: Template for a full-stack web app - Go on Cloud Run, React on Cloudflare Workers, Terraform, moon, trunk-based CI/CD.
-  is_template: true
-  private: false
+  name: tellus
+  description: Tellus - local and global events on a globe. React on Cloudflare Workers, Terraform, moon, trunk-based CI/CD.
+  is_template: false
+  private: true
   has_issues: true
   has_projects: false
   has_wiki: false
@@ -25,9 +25,6 @@ labels:
   - name: infrastructure
     color: "1d76db"
     description: Terraform / infrastructure changes
-  - name: backend
-    color: "0e8a16"
-    description: Backend service changes
   - name: frontend
     color: "fbca04"
     description: Frontend changes
@@ -52,7 +49,6 @@ branches:
           - pull-request / required
           - infrastructure / applied
           - conventions / pr-title
-          - conventions / api-breaking
 
       enforce_admins: false
       required_linear_history: true

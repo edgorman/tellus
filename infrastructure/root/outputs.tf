@@ -3,14 +3,6 @@ output "terraform_state_bucket" {
   value       = google_storage_bucket.terraform_state.name
 }
 
-output "firestore_databases" {
-  description = "Firestore database of each environment"
-  value = merge(
-    { prod = google_firestore_database.prod.name },
-    { for k, v in google_firestore_database.other : k => v.name },
-  )
-}
-
 output "workload_identity_provider" {
   description = "Full resource name of the WIF provider (also written to the WORKLOAD_IDENTITY_PROVIDER Actions variable)"
   value       = google_iam_workload_identity_pool_provider.github_provider.name
@@ -33,11 +25,6 @@ output "frontend_workers_dev_urls" {
 output "frontend_domains" {
   description = "Custom domain bound to each environment's Cloudflare Worker, if any"
   value       = { for k, v in cloudflare_workers_custom_domain.frontend : k => v.hostname }
-}
-
-output "artifact_registry_repository" {
-  description = "Full resource name of the backend Artifact Registry repository"
-  value       = google_artifact_registry_repository.backend.name
 }
 
 output "frontend_bucket" {
