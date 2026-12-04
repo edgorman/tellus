@@ -145,6 +145,12 @@ describe('creating the map', () => {
     expect(map.addControl).toHaveBeenCalled()
   })
 
+  it('puts Mapbox’s logo and attribution at the bottom, where the app lays them out beside the side controls', async () => {
+    const { map } = await mount()
+    expect(map.opts).toMatchObject({ logoPosition: 'bottom-left' })
+    expect(map.addControl).toHaveBeenCalledWith(expect.anything(), 'bottom-left')
+  })
+
   it('adds the event, city and location layers once the style is there, and an atmosphere', async () => {
     const { map } = await mount()
     expect([...map.sources.keys()].sort()).toEqual(['cities', 'events', 'me', 'selected'])

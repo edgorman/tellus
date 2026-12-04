@@ -115,11 +115,11 @@ export default function Globe(props: GlobeProps) {
           pitchWithRotate: false,
           touchPitch: false,
           attributionControl: false,
-          logoPosition: 'top-left',
+          logoPosition: 'bottom-left',
           hash: false,
         })
         map.touchZoomRotate.disableRotation()
-        map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'top-right')
+        map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-left')
         mapRef.current = map
 
         let raf = 0

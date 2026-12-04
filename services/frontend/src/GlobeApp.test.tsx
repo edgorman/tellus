@@ -80,6 +80,69 @@ describe('the world view', () => {
   })
 })
 
+describe('the map credits', () => {
+  // Mapbox's terms keep its logo and attribution on screen. They sit beside the side controls, at the height this variable gives them.
+  const watchers = new Set<() => void>()
+  let sheetH: number
+  beforeEach(() => {
+    sheetH = 194
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        notify: () => void
+        constructor(notify: () => void) {
+          this.notify = notify
+        }
+        observe() {
+          watchers.add(this.notify)
+          this.notify()
+        }
+        disconnect() {
+          watchers.delete(this.notify)
+        }
+      },
+    )
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => 390)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => 844)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { height: this.classList.contains('tl-dock') ? sheetH : 0 } as DOMRect
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    watchers.clear()
+  })
+
+  const creditBottom = () => document.querySelector<HTMLElement>('.tl-root')!.style.getPropertyValue('--tl-credit-bottom')
+  const sideControls = () => screen.getByRole('button', { name: 'Zoom out to the whole world' }).parentElement!
+  const resizeSheet = (h: number) => {
+    sheetH = h
+    act(() => watchers.forEach((notify) => notify()))
+  }
+
+  it('ride level with the side controls, just above the sheet', () => {
+    setup()
+    expect(creditBottom()).toBe('204px')
+    expect(sideControls().style.bottom).toBe('204px')
+    resizeSheet(300)
+    expect(creditBottom()).toBe('310px')
+    expect(sideControls().style.bottom).toBe('310px')
+  })
+
+  it('stay on screen, above the sheet, when it leaves the side controls no room', () => {
+    setup()
+    resizeSheet(720)
+    expect(sideControls()).toHaveStyle({ opacity: '0' })
+    expect(creditBottom()).toBe('730px')
+    // The sheet stops 90 px short of the top, so at its tallest they are still clear of it.
+    resizeSheet(754)
+    expect(creditBottom()).toBe('764px')
+    resizeSheet(800)
+    expect(creditBottom()).toBe('764px')
+  })
+})
+
 describe('searching', () => {
   it('suggests places and topics as you type', async () => {
     const { user } = setup()
