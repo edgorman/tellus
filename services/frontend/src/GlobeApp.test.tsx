@@ -432,3 +432,98 @@ describe('when the map cannot load', () => {
     expect(screen.getByText('Fishies')).toBeInTheDocument()
   })
 })
+
+describe('the side controls and date pill', () => {
+  // jsdom has no layout, so give the screen and the sheet sizes, and let a test change the sheet's height.
+  const watchers = new Set<() => void>()
+  let screenSize: { W: number; H: number }
+  let sheetH: number
+  beforeEach(() => {
+    screenSize = { W: 390, H: 844 }
+    sheetH = 194
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        notify: () => void
+        constructor(notify: () => void) {
+          this.notify = notify
+        }
+        observe() {
+          watchers.add(this.notify)
+          this.notify()
+        }
+        disconnect() {
+          watchers.delete(this.notify)
+        }
+      },
+    )
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => screenSize.W)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => screenSize.H)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { height: this.classList.contains('tl-dock') ? sheetH : 0 } as DOMRect
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    watchers.clear()
+  })
+
+  const bottoms = () => ({
+    side: screen.getByRole('button', { name: 'Zoom out to the whole world' }).parentElement!.style.bottom,
+    pill: screen.getByRole('button', { name: /^Dates:/ }).style.bottom,
+  })
+  const resizeSheet = (h: number) => {
+    sheetH = h
+    act(() => watchers.forEach((notify) => notify()))
+  }
+
+  it('ride just above the sheet on a phone, and move up with it', () => {
+    screenSize = { W: 390, H: 844 }
+    sheetH = 194
+    setup()
+    expect(bottoms()).toEqual({ side: '204px', pill: '204px' })
+    resizeSheet(300)
+    expect(bottoms()).toEqual({ side: '310px', pill: '310px' })
+  })
+
+  it('stay where they are on a wide screen while the sheet grows', () => {
+    screenSize = { W: 1440, H: 900 }
+    sheetH = 194
+    setup()
+    expect(bottoms()).toEqual({ side: '204px', pill: '204px' })
+    resizeSheet(600)
+    expect(bottoms()).toEqual({ side: '204px', pill: '204px' })
+    expect(screen.getByRole('button', { name: 'Zoom out to the whole world' }).parentElement).toHaveStyle({ opacity: '1' })
+  })
+
+  it.each([
+    [879, '310px'],
+    [880, '204px'],
+  ])('switch at 880 px, the width where the sheet leaves room beside it (%i px)', (W, side) => {
+    screenSize = { W, H: 900 }
+    sheetH = 300
+    setup()
+    expect(bottoms().side).toBe(side)
+  })
+
+  it('stay above the on-screen keyboard on a wide screen', () => {
+    screenSize = { W: 1024, H: 700 }
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 400, offsetTop: 0 }))
+    vi.stubGlobal('innerHeight', 700)
+    setup()
+    act(() => window.visualViewport!.dispatchEvent(new Event('resize')))
+    expect(bottoms().side).toBe('504px')
+  })
+
+  it('leave the toast riding the sheet on a wide screen', async () => {
+    screenSize = { W: 1440, H: 900 }
+    sheetH = 300
+    const { user } = setup()
+    browser.locate.mockResolvedValueOnce('unavailable')
+    await user.click(screen.getByRole('button', { name: 'Zoom to my location' }))
+    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect(screen.getByRole('status').parentElement!.style.bottom).toBe('398px')
+    expect(bottoms().side).toBe('204px')
+  })
+})
