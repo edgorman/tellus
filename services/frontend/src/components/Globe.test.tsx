@@ -67,8 +67,11 @@ const fake = vi.hoisted(() => {
     getZoom() {
       return this.zoom
     }
+    getMinZoom() {
+      return this.opts.minZoom as number
+    }
     getMaxZoom() {
-      return 17
+      return this.opts.maxZoom as number
     }
     getContainer() {
       return this.container
@@ -168,6 +171,20 @@ describe('creating the map', () => {
     }
     // The count is the events a marker stands for, which a cluster adds up.
     expect(JSON.stringify((layer('event-counts').layout as { 'text-field': unknown })['text-field'])).toContain('["get","n"]')
+  })
+
+  it('fades the atmosphere out over the zoom range the map allows', async () => {
+    const { map } = await mount()
+    const fog = map.setFog.mock.calls[0][0] as Record<string, unknown[]>
+    const zooms = (e: unknown[]) => e.slice(3).filter((_, i) => i % 2 === 0) as number[]
+    const min = map.opts.minZoom as number
+    const max = map.opts.maxZoom as number
+    for (const property of ['color', 'high-color', 'horizon-blend']) {
+      const z = zooms(fog[property])
+      expect(fog[property].slice(0, 3)).toEqual(['interpolate', ['linear'], ['zoom']])
+      expect(z[0]).toBeCloseTo(min, 3)
+      expect(z[z.length - 1]).toBeCloseTo(min + 0.6 * (max - min), 3)
+    }
   })
 
   it('registers a picture for each topic, in two sizes, and the city dot', async () => {

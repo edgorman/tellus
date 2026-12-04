@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import type { AnyLayer, GeoJSONSource, Map as MapboxMap, MapMouseEvent, MapTouchEvent } from 'mapbox-gl'
+import { atmosphereFog } from '../lib/atmosphere'
 import { GROUPS, type GroupKey } from '../lib/categories'
 import type { TellusEvent } from '../lib/events'
 import {
@@ -157,13 +158,8 @@ export default function Globe(props: GlobeProps) {
           if (loaded) return
           loaded = true
           setupLayers(map, latest.current, side())
-          map.setFog({
-            color: 'rgb(11, 22, 33)',
-            'high-color': 'rgb(24, 58, 92)',
-            'horizon-blend': 0.035,
-            'space-color': 'rgb(5, 8, 12)',
-            'star-intensity': 0.75,
-          })
+          // The zoom limits are set once, when the map is made, so the fade is too.
+          map.setFog(atmosphereFog(map.getMinZoom(), map.getMaxZoom()))
           appliedTy.current = latest.current.ty
           applyPadding(map, latest.current.ty, 0)
           setReady(true)
