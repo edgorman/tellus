@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { About } from './components/About'
 import { Scrubber, SideControls, Toast } from './components/Controls'
 import { Dock } from './components/Dock'
@@ -382,13 +382,15 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
   const fits = wide || dockH + 10 <= room
   const toastBottom = Math.max(10, Math.min(dockH + 10 + keyboard, room))
   const controlsBottom = wide ? Math.min(WIDE_BOTTOM + keyboard, room) : toastBottom
+  // Mapbox's logo and attribution sit beside the side controls. Its terms keep them visible, so they ride the sheet even when the controls hide.
+  const creditBottom = fits ? controlsBottom : Math.min(dockH + 10 + keyboard, H - 80)
 
   const spin = !st.focus && st.sel === null && !st.half && !st.about && !st.scrub && !keyboard && !typing && !st.q
   const heading = list.title ?? (st.tip < 0 ? 'Find your next event' : TIPS[st.tip])
   const canClose = !hasSug && !!(st.focus || st.sel !== null || st.half || st.barPx !== null)
 
   return (
-    <div className="tl-root" ref={root}>
+    <div className="tl-root" ref={root} style={{ '--tl-credit-bottom': creditBottom + 'px' } as CSSProperties}>
       {mapError ? (
         <div className="tl-unavailable">
           <h1>The map couldn’t load</h1>

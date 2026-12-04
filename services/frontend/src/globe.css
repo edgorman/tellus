@@ -25,8 +25,12 @@
 .tl-root input::placeholder { color: #8798a8; }
 
 .globe { position: absolute; inset: 0; width: 100%; height: 100%; }
-.globe .mapboxgl-ctrl-top-left { top: 54px; }
-.globe .mapboxgl-ctrl-top-right { top: 8px; }
+/* Mapbox's logo and attribution button, beside the side controls (12 px in, 36 px wide) and level with the lower one. */
+.globe .mapboxgl-ctrl-bottom-left {
+  left: 56px; bottom: var(--tl-credit-bottom, 10px); max-width: calc(100% - 68px); z-index: 710; min-height: 36px;
+  display: flex; flex-direction: row-reverse; align-items: center; gap: 4px;
+}
+.globe .mapboxgl-ctrl-bottom-left .mapboxgl-ctrl { margin: 0; float: none; }
 .globe .mapboxgl-canvas { outline: none; }
 
 /* Buttons share a press and hover feel. */
