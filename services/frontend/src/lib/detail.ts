@@ -105,8 +105,8 @@ export function describePerformance(ev: TellusEvent, r: DateRow): Performance {
 }
 
 /** The text shared for one performance. */
-export function performanceShare(p: Performance): { text: string; url: string } {
-  return { text: p.what + ' · ' + (p.where ? p.where + ' · ' : '') + p.when, url: p.row[4] || '' }
+export function performanceShare(p: Performance): string {
+  return p.what + ' · ' + (p.where ? p.where + ' · ' : '') + p.when
 }
 
 /** The text shared for an event with no list of dates. */

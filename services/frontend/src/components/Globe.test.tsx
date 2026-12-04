@@ -276,6 +276,23 @@ describe('moving around', () => {
     expect(map.flyTo.mock.calls.every(([o]) => (o as { duration: number }).duration <= 3400)).toBe(true)
   })
 
+  it('holds a flight asked for before the map has loaded, and makes it once it has', async () => {
+    const ref = createRef<GlobeHandle>()
+    render(<Globe ref={ref} {...props()} />)
+    // Not even created yet: Mapbox is imported on demand.
+    ref.current!.flyTo(-1.5, 53.8, 250, 0.32)
+    await vi.waitFor(() => expect(fake.FakeMap.last).toBeDefined())
+    const map = fake.FakeMap.last
+    ref.current!.flyTo(2.35, 48.86, 90, 0.32)
+    // Created, but the style has not loaded: the globe has no padding or layers to fly with yet.
+    expect(map.flyTo).not.toHaveBeenCalled()
+    await act(async () => map.emit('style.load'))
+    // Only the last one is made, after the padding is set, which would otherwise cut it short.
+    expect(map.flyTo).toHaveBeenCalledTimes(1)
+    expect(map.flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [2.35, 48.86], zoom: expect.closeTo(zoomToMapbox(90, SIDE), 6) }))
+    expect(map.easeTo.mock.invocationCallOrder[0]).toBeLessThan(map.flyTo.mock.invocationCallOrder[0])
+  })
+
   it('moves the globe up for the sheet as part of the flight, so the sheet does not cut it short', async () => {
     const { map, p, rerender, ref } = await mount()
     map.easeTo.mockClear()

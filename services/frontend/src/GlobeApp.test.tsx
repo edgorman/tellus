@@ -40,6 +40,7 @@ function setup(loadDates: () => Promise<DatesFile> = noDates) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   globe.flyTo.mockClear()
   globe.view.mockReturnValue({ lon: -8, lat: 30, zoom: 1 })
   browser.downloadFile.mockClear()
@@ -231,10 +232,14 @@ describe('an event', () => {
   })
 
   it('shares, and says when it was copied instead', async () => {
-    const { user } = setup()
+    const { user, world } = setup()
     await act(async () => globe.props.onEvent(4))
     await user.click(screen.getByRole('button', { name: 'Share' }))
-    expect(browser.shareOrCopy).toHaveBeenCalledWith({ title: 'Cheese fair', text: 'Cheese fair · Paris, France · Wed 3 February' })
+    expect(browser.shareOrCopy).toHaveBeenCalledWith({
+      title: 'Cheese fair',
+      text: 'Cheese fair · Paris, France · Wed 3 February',
+      url: 'http://localhost:3000/?event=' + world.events[4].id,
+    })
     expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument()
   })
 
@@ -244,7 +249,7 @@ describe('an event', () => {
     it('loads them after the globe is up, and lists them with calendar and share for each', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const load = vi.fn(async () => DATES)
-      const { user } = setup(load)
+      const { user, world } = setup(load)
       expect(load).not.toHaveBeenCalled()
       await act(async () => globe.props.onEvent(0))
       expect(screen.getByText('Loading dates…')).toBeInTheDocument()
@@ -258,7 +263,12 @@ describe('an event', () => {
       await user.click(screen.getByRole('button', { name: /^Add to calendar: Fishies, Wed 9 Dec 2026/ }))
       expect(browser.downloadFile).toHaveBeenCalledWith('event-2026-12-09.ics', expect.stringContaining('DTSTART:20261209T213000'))
       await user.click(screen.getByRole('button', { name: /^Share: Fishies, Wed 2 Dec 2026/ }))
-      expect(browser.shareOrCopy).toHaveBeenCalledWith({ title: 'Fishies', text: 'Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30', url: 'https://example.com/d1' })
+      // The link goes back to the event here, not to the booking page the row's Open button leads to.
+      expect(browser.shareOrCopy).toHaveBeenCalledWith({
+        title: 'Fishies',
+        text: 'Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30',
+        url: 'http://localhost:3000/?event=' + world.events[0].id,
+      })
     })
 
     it('says when they could not load', async () => {
@@ -419,6 +429,44 @@ describe('the sheet', () => {
     expect(globe.props.ty).toBe(0.32)
     await user.keyboard('{Enter}')
     expect(screen.getByRole('button', { name: 'Drag to resize, tap to expand' })).toBeInTheDocument()
+  })
+})
+
+describe('a shared link', () => {
+  const open = (query: string) => window.history.pushState(null, '', '/' + query)
+
+  it('opens the event it names and flies to it, then tidies the address', async () => {
+    const cheese = makeWorld().events[4]
+    open('?event=' + cheese.id + '&utm=x#top')
+    setup()
+    expect(globe.props.selected).toBe(4)
+    expect(screen.getByRole('heading', { level: 2, name: 'Cheese fair' })).toBeInTheDocument()
+    expect(globe.flyTo).toHaveBeenCalledWith(cheese.lon, cheese.lat, 90, 0.32)
+    expect(window.location.search + window.location.hash).toBe('?utm=x#top')
+  })
+
+  it('opens one of several events that share a spot', async () => {
+    const hamlet = makeWorld().events[1]
+    open('?event=' + hamlet.id)
+    setup()
+    expect(globe.props.selected).toBe(1)
+    expect(screen.getByRole('heading', { level: 2, name: 'Hamlet' })).toBeInTheDocument()
+  })
+
+  it('says so, and shows the world, when the event is no longer in the data', async () => {
+    open('?event=gone')
+    setup()
+    expect(screen.getByRole('status')).toHaveTextContent('That event isn’t on Tellus any more')
+    expect(globe.props.selected).toBeNull()
+    expect(globe.flyTo).not.toHaveBeenCalled()
+    expect(window.location.search).toBe('')
+  })
+
+  it('leaves a plain address alone', () => {
+    setup()
+    expect(globe.props.selected).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(globe.flyTo).not.toHaveBeenCalled()
   })
 })
 
