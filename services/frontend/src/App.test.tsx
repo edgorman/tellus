@@ -39,7 +39,7 @@ describe('App without a Mapbox token', () => {
   })
 })
 
-const TOWNS: Town[] = [['Southampton', 50.904, -1.404, 270]]
+const TOWNS: Town[] = [['Southampton', 50.904, -1.404, 270, 'GB']]
 const served = (towns: () => Response = () => Response.json(TOWNS)) =>
   vi.fn(async (url: string) => (url === '/data/towns.json' ? towns() : Response.json({ asOf: '2026-12-02', rows: ROWS })))
 

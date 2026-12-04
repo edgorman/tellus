@@ -5,7 +5,8 @@
 //   node scripts/build-towns.mjs cities5000.txt
 //
 // The source is GeoNames, licensed CC BY 4.0, and credited in the About sheet. Each row is [name, lat, lon, population
-// in thousands], biggest first, with a trailing 1 when a city in src/data/cities.json already labels the place.
+// in thousands, ISO country code], biggest first, with a trailing 1 when a city in src/data/cities.json already labels
+// the place. The code tells apart towns that share a name when searching.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const input = process.argv[2]
@@ -43,7 +44,7 @@ for (const line of readFileSync(input, 'utf8').split('\n')) {
   const lat = Number(Number(f[4]).toFixed(3))
   const lon = Number(Number(f[5]).toFixed(3))
   if (!(population >= MIN_POPULATION) || !Number.isFinite(lat) || !Number.isFinite(lon) || SKIP_FEATURES.has(f[7])) continue
-  const row = [f[1], lat, lon, Math.round(population / 1000)]
+  const row = [f[1], lat, lon, Math.round(population / 1000), f[8]]
   if (listed(norm(f[1]), lat, lon)) row.push(1)
   towns.push(row)
 }
@@ -51,4 +52,4 @@ towns.sort((a, b) => b[3] - a[3] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
 
 const out = new URL('../public/data/towns.json', import.meta.url)
 writeFileSync(out, '[\n' + towns.map((t) => JSON.stringify(t)).join(',\n') + '\n]\n')
-console.log(`${towns.length} towns, ${towns.filter((t) => t[4]).length} of them already labelled as cities`)
+console.log(`${towns.length} towns, ${towns.filter((t) => t[5]).length} of them already labelled as cities`)

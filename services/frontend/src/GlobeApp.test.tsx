@@ -4,7 +4,7 @@ import GlobeApp from './GlobeApp'
 import type { DatesFile } from './lib/detail'
 import { spotKey } from './lib/events'
 import { DATES, world as makeWorld } from './lib/fixtures'
-import { withTowns } from './lib/places'
+import { townZoom, withTowns, type Town } from './lib/places'
 import type { GlobeProps } from './components/Globe'
 
 // The real map needs WebGL, so the app is tested against a stand-in that records what it was given and what it was asked to do.
@@ -167,6 +167,33 @@ describe('searching', () => {
     expect(globe.props.spin).toBe(false)
   })
 
+  describe('for a town', () => {
+    const MAIDENHEAD: Town = ['Maidenhead', 51.523, -0.72, 70, 'GB']
+    const withTown = () => {
+      const user = userEvent.setup()
+      render(<GlobeApp world={withTowns(makeWorld(), [MAIDENHEAD])} config={config} loadDates={noDates} />)
+      return user
+    }
+
+    it('flies to a suggested town with the sheet open, and the sheet names the place it lands on', async () => {
+      const user = withTown()
+      await user.type(search(user), 'maidenh')
+      expect(screen.getByRole('option', { name: /Maidenhead.*United Kingdom/ })).toBeInTheDocument()
+      await user.click(screen.getByRole('option', { name: /Maidenhead/ }))
+      expect(globe.flyTo).toHaveBeenCalledWith(-0.72, 51.523, townZoom(70), 0.32)
+      expect(search(user)).toHaveValue('')
+      await act(async () => globe.props.onSettle({ lon: -0.72, lat: 51.523, zoom: townZoom(70) }))
+      expect(screen.getByRole('heading', { level: 2, name: 'Around Maidenhead' })).toBeInTheDocument()
+    })
+
+    it('goes there too when the name is typed in full and sent', async () => {
+      const user = withTown()
+      await user.type(search(user), 'Maidenhead{Enter}')
+      expect(globe.flyTo).toHaveBeenCalledWith(-0.72, 51.523, townZoom(70), 0.32)
+      expect(screen.queryByText('Not sure about that')).not.toBeInTheDocument()
+    })
+  })
+
   it('goes to a suggested city: flies there and lists its events, with a way back up', async () => {
     const { user } = setup()
     await user.type(search(user), 'lee')
@@ -238,7 +265,7 @@ describe('the place the view is about', () => {
   })
 
   it('is named after the town in view, and is the town itself once it fills the screen', async () => {
-    const world = withTowns(makeWorld(), [['Southampton', 50.904, -1.404, 270], ['Totton', 50.919, -1.49, 34]])
+    const world = withTowns(makeWorld(), [['Southampton', 50.904, -1.404, 270, 'GB'], ['Totton', 50.919, -1.49, 34, 'GB']])
     render(<GlobeApp world={world} config={config} loadDates={noDates} />)
     expect(globe.props.towns).toBe(world.towns)
     await act(async () => globe.props.onSettle({ lon: -1.45, lat: 50.92, zoom: 400 }))

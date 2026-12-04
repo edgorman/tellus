@@ -1,6 +1,6 @@
 import { world as makeWorld } from './fixtures'
 import { spotKey } from './events'
-import { contextFor, focusFor, nearestCity, parentFor, placeNear, regionFor, spotFocus, withTowns, CITIES, COUNTRIES, type Town, type World } from './places'
+import { contextFor, countryName, focusFor, nearestCity, parentFor, placeNear, regionFor, spotFocus, townZoom, withTowns, CITIES, COUNTRIES, type Town, type World } from './places'
 
 const vp = { W: 390, H: 844, ty: 0.4 }
 let w: World
@@ -104,13 +104,13 @@ describe('contextFor: what the view is about at each zoom', () => {
   })
 })
 
-// [name, lat, lon, population in thousands]; the fixture's only UK cities are far off, so these are all that is near.
+// [name, lat, lon, population in thousands, country]; the fixture's only UK cities are far off, so these are all that is near.
 const TOWNS: Town[] = [
-  ['Southampton', 50.904, -1.404, 270],
-  ['Winchester', 51.063, -1.308, 45],
-  ['Eastleigh', 50.967, -1.35, 54],
-  ['Totton', 50.919, -1.49, 34],
-  ['Netley', 50.875, -1.355, 6],
+  ['Southampton', 50.904, -1.404, 270, 'GB'],
+  ['Winchester', 51.063, -1.308, 45, 'GB'],
+  ['Eastleigh', 50.967, -1.35, 54, 'GB'],
+  ['Totton', 50.919, -1.49, 34, 'GB'],
+  ['Netley', 50.875, -1.355, 6, 'GB'],
 ]
 
 describe('naming a view after the towns near it', () => {
@@ -153,6 +153,42 @@ describe('naming a view after the towns near it', () => {
     const t = withTowns(w, TOWNS)
     expect(contextFor(t, 54.3, -2.2, 12, vp)).toMatchObject({ kind: 'country', title: 'United Kingdom' })
     expect(contextFor(t, 50.95, -1.42, 400, vp).parent).toMatchObject({ title: expect.any(String), zoom: expect.any(Number) })
+  })
+})
+
+describe('flying to a town', () => {
+  const MAIDENHEAD: Town = ['Maidenhead', 51.523, -0.72, 70, 'GB']
+
+  it('keeps the names as the search needs them, once the towns are in', () => {
+    expect(w.townN).toEqual([])
+    expect(withTowns(w, [['Zürich', 47.37, 8.54, 420, 'CH'], MAIDENHEAD]).townN).toEqual(['zurich', 'maidenhead'])
+  })
+
+  it('shows 15 to 40 km either side: twice the size of the town, but not tighter or wider', () => {
+    const V = (popK: number) => 7600 / townZoom(popK)
+    expect(V(70)).toBeCloseTo(15, 5)
+    expect(V(5)).toBeCloseTo(15, 5)
+    expect(V(37000)).toBeCloseTo(40, 5)
+    // A city of two million runs about 12.6 km out from its centre: twice that is between.
+    expect(V(2000)).toBeCloseTo(2 * Math.sqrt(2000 / 12.566), 5)
+  })
+
+  it('lands on a view that the sheet names after the town, even with a bigger one 18 km off', () => {
+    const t = withTowns(w, [['Reading', 51.454, -0.978, 230, 'GB'], MAIDENHEAD])
+    expect(contextFor(t, MAIDENHEAD[1], MAIDENHEAD[2], townZoom(MAIDENHEAD[3]), vp)).toMatchObject({ kind: 'view', live: true, title: 'Around Maidenhead' })
+  })
+
+  it('is the bare name for a town bigger than the view', () => {
+    const tokyo: Town = ['Tokyo', 35.689, 139.692, 37000, 'JP']
+    expect(contextFor(withTowns(w, [tokyo]), tokyo[1], tokyo[2], townZoom(tokyo[3]), vp).title).toBe('Tokyo')
+  })
+})
+
+describe('countryName', () => {
+  it('says the country for a code, and falls back to the code', () => {
+    expect(countryName('GB')).toBe('United Kingdom')
+    expect(countryName('FR')).toBe('France')
+    expect(countryName('not a code')).toBe('not a code')
   })
 })
 

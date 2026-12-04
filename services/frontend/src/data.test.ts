@@ -62,7 +62,7 @@ describe('public/data/dates.json', () => {
 })
 
 describe('public/data/towns.json', () => {
-  it('has rows of name, position and population in thousands, biggest first', () => {
+  it('has rows of name, position, population in thousands and country, biggest first', () => {
     expect(towns.length).toBeGreaterThan(50000)
     towns.forEach((t, i) => {
       expect(t[0]).not.toBe('')
@@ -72,7 +72,8 @@ describe('public/data/towns.json', () => {
       expect(t[2]).toBeLessThanOrEqual(180)
       expect(t[3]).toBeGreaterThanOrEqual(5)
       if (i > 0) expect(t[3]).toBeLessThanOrEqual(towns[i - 1][3])
-      expect(t[4] === undefined || t[4] === 1).toBe(true)
+      expect(t[4]).toMatch(/^[A-Z]{2}$/)
+      expect(t[5] === undefined || t[5] === 1).toBe(true)
     })
   })
 
@@ -82,9 +83,14 @@ describe('public/data/towns.json', () => {
 
   it('has the towns the ranked cities lack, and marks the cities it repeats', () => {
     const named = (name: string) => towns.filter((t) => t[0] === name && Math.abs(t[1] - 51) < 3 && Math.abs(t[2] + 1) < 3)
-    expect(named('Southampton')).toEqual([['Southampton', 50.904, -1.404, expect.any(Number)]])
+    expect(named('Southampton')).toEqual([['Southampton', 50.904, -1.404, expect.any(Number), 'GB']])
     // Leeds is one of the ranked cities, so its label comes from there.
     expect(named('Eastleigh')).toHaveLength(1)
-    expect(towns.find((t) => t[0] === 'Leeds' && t[1] > 53 && t[1] < 54)![4]).toBe(1)
+    expect(towns.find((t) => t[0] === 'Leeds' && t[1] > 53 && t[1] < 54)![5]).toBe(1)
+  })
+
+  it('has Maidenhead, which only the towns have, and tells the Londons apart by country', () => {
+    expect(towns.filter((t) => t[0] === 'Maidenhead')).toEqual([['Maidenhead', 51.523, -0.72, expect.any(Number), 'GB']])
+    expect(towns.filter((t) => t[0] === 'London').map((t) => t[4])).toEqual(expect.arrayContaining(['GB', 'CA']))
   })
 })

@@ -135,7 +135,7 @@ export function townFeatures(towns: Town[]): FeatureCollection<TownProps> {
   return {
     type: 'FeatureCollection',
     features: towns
-      .filter((t) => !t[4])
+      .filter((t) => !t[5])
       .map((t) => ({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [t[2], t[1]] },

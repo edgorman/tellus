@@ -7,8 +7,8 @@ import { km, visibleIds, type LatLon, type Viewport } from './geo'
 export type City = [string, string, number, number]
 /** [name, lat, lon, zoom that frames the country]. */
 export type Country = [string, number, number, number]
-/** [name, lat, lon, population in thousands, 1 if a ranked city already labels it]; biggest first. */
-export type Town = [string, number, number, number, 1?]
+/** [name, lat, lon, population in thousands, ISO country code, 1 if a ranked city already labels it]; biggest first. */
+export type Town = [string, number, number, number, string, 1?]
 
 export const CITIES = citiesData as City[]
 export const COUNTRIES = countriesData as Country[]
@@ -22,6 +22,8 @@ export interface World {
   towns: Town[]
   countries: Country[]
   cityN: string[]
+  /** The town names, as `norm` makes them, in the order of `towns`; empty until they have loaded. */
+  townN: string[]
   ctyN: string[]
   months: MonthInfo[]
 }
@@ -37,12 +39,30 @@ export function buildWorld(rows: RawRow[], asOf: Date, cities: City[] = CITIES, 
     towns: [],
     countries,
     cityN: cities.map((c) => norm(c[0])),
+    townN: [],
     ctyN: countries.map((c) => norm(c[0])),
     months,
   }
 }
 
-export const withTowns = (w: World, towns: Town[]): World => ({ ...w, towns })
+export const withTowns = (w: World, towns: Town[]): World => ({ ...w, towns, townN: towns.map((t) => norm(t[0])) })
+
+let regionNames: Intl.DisplayNames | null | undefined
+/** "United Kingdom" for "GB": how the search tells apart towns of one name. The code itself where the browser has no name for it. */
+export function countryName(code: string): string {
+  if (regionNames === undefined) {
+    try {
+      regionNames = new Intl.DisplayNames(['en'], { type: 'region' })
+    } catch {
+      regionNames = null
+    }
+  }
+  try {
+    return regionNames?.of(code) || code
+  } catch {
+    return code
+  }
+}
 
 /** A place a view is about: how far it is from the centre, and how far out its streets run. */
 interface Near {
@@ -55,6 +75,12 @@ interface Near {
 const townRadius = (popK: number): number => Math.sqrt(popK / 12.566)
 /** The radius of the biggest town in the file, in km, rounded up. */
 const MAX_TOWN_RADIUS = 50
+
+/**
+ * The app zoom a search for a town flies to: twice the town's radius across, but between 15 km and 40 km so that the
+ * events around it are in view too. The town is then the one `placeNear` names, unless a bigger town covers its centre.
+ */
+export const townZoom = (popK: number): number => 7600 / Math.min(40, Math.max(15, 2 * townRadius(popK)))
 
 /**
  * The place a view of half-width V km, centred here, is about. Once the towns have loaded: the biggest one whose streets

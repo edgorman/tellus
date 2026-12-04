@@ -1,10 +1,12 @@
 import { GROUPS, type GroupKey } from './categories'
 import { norm } from './events'
-import { focusFor, type Focus, type World } from './places'
+import { countryName, focusFor, type Focus, type World } from './places'
 
 /** What the search box decided to do with some text. The app carries it out: it owns the map and the sheet. */
 export type QueryResult =
   | { type: 'focus'; focus: Focus; zoom?: number }
+  /** A town named in full, by its index in `World.towns`: fly there and let the sheet name the place. */
+  | { type: 'town'; i: number }
   | { type: 'home' }
   /** A topic or everything, across the world: fly out a little and list it. */
   | { type: 'showAll'; focus: Focus }
@@ -71,6 +73,11 @@ export function interpretQuery(w: World, text: string): QueryResult | null {
     const zoom = street ? (place.t === 'city' ? 12000 : Math.max(focus.zoom! * 40, 4000)) : undefined
     return { type: 'focus', focus, zoom }
   }
+  // A town named in full, with nothing else in the text, and not a ranked place: the biggest of that name. The towns are
+  // never matched inside longer text ("street level in Paris"), and a bare command word stays a command: there is a town
+  // called Street. It comes before the topics, since town names hold topic words ("Newcastle" holds "castle").
+  const town = place || has(/^(street|ground)$/) ? -1 : w.townN.indexOf(q)
+  if (town >= 0) return { type: 'town', i: town }
   if (catKey) {
     const ids: number[] = []
     w.events.forEach((e, i) => {
@@ -91,10 +98,17 @@ export interface Suggestion {
   label: string
   hint: string
   /** Text to run through interpretQuery, or a place to go straight to. */
-  run: { type: 'query'; text: string } | { type: 'city' | 'country'; i: number }
+  run: { type: 'query'; text: string } | { type: 'city' | 'country' | 'town'; i: number }
 }
 
-/** Search suggestions while typing: topics, then cities, then countries; otherwise offer to run the text as a question. */
+/** Most towns offered at once; the sheet has room for 5 suggestions in all. */
+const MAX_TOWNS = 3
+
+/**
+ * Search suggestions while typing: topics, then cities, then countries, then towns by size with their country, to fill
+ * what is left; otherwise offer to run the text as a question. Towns are matched from the start of their name only, as
+ * there are 64,000 of them.
+ */
 export function suggest(w: World, raw: string): Suggestion[] {
   const text = raw.trim()
   const qn = norm(text)
@@ -118,6 +132,14 @@ export function suggest(w: World, raw: string): Suggestion[] {
     if (n.indexOf(qn) === 0) ks.push(i)
   })
   ks.slice(0, 2).forEach((i) => out.push({ label: w.countries[i][0], hint: 'Country', run: { type: 'country', i } }))
+  let nt = 0
+  for (let i = 0; i < w.townN.length && nt < MAX_TOWNS; i++) {
+    const t = w.towns[i]
+    // A town the ranked cities already name has its row above.
+    if (w.townN[i].indexOf(qn) !== 0 || (t[5] && w.cityN.includes(w.townN[i]))) continue
+    out.push({ label: t[0], hint: countryName(t[4]), run: { type: 'town', i } })
+    nt++
+  }
   if (!out.length) return [{ label: 'Ask: “' + text + '”', hint: '', run: { type: 'query', text } }]
   return out.slice(0, 5)
 }
