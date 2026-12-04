@@ -1,4 +1,4 @@
-import { buildMonths, fanOutStacks, norm, parseEvents } from './events'
+import { buildMonths, groupBySpot, norm, parseEvents, spotKey } from './events'
 import { AS_OF, ROWS } from './fixtures'
 
 describe('buildMonths', () => {
@@ -48,24 +48,22 @@ describe('parseEvents', () => {
   })
 })
 
-describe('fanOutStacks', () => {
-  it('spreads events at one spot into a fixed spiral about 90 m apart, leaving the first in place', () => {
-    const events = parseEvents(ROWS, buildMonths(AS_OF))
-    fanOutStacks(events)
-    expect(events[0].lat).toBe(53.8023)
-    expect(events[0].lon).toBe(-1.54678)
-    const dLat = (events[1].lat - 53.8023) * 111320
-    const dLon = (events[1].lon - -1.54678) * 111320 * Math.cos((53.8023 * Math.PI) / 180)
-    expect(Math.hypot(dLat, dLon)).toBeCloseTo(90, 0)
-    // Events that are not stacked stay where they are.
-    expect(events[4].lat).toBe(48.8566)
+describe('spots', () => {
+  const events = parseEvents(ROWS, buildMonths(AS_OF))
+
+  it('are where events share coordinates, to about 10 m', () => {
+    expect(spotKey(events[0])).toBe(spotKey(events[1]))
+    expect(spotKey({ lat: 53.80231, lon: -1.54678 })).toBe(spotKey(events[0]))
+    expect(spotKey({ lat: 53.8025, lon: -1.54678 })).not.toBe(spotKey(events[0]))
+    expect(spotKey(events[2])).not.toBe(spotKey(events[3]))
   })
 
-  it('is deterministic', () => {
-    const a = parseEvents(ROWS, buildMonths(AS_OF))
-    const b = parseEvents(ROWS, buildMonths(AS_OF))
-    fanOutStacks(a)
-    fanOutStacks(b)
-    expect(a.map((e) => [e.lat, e.lon])).toEqual(b.map((e) => [e.lat, e.lon]))
+  it('group the events at each, in event order, without moving any of them', () => {
+    const before = events.map((e) => [e.lat, e.lon])
+    const spots = groupBySpot(events)
+    expect([...spots.values()]).toEqual([[0, 1], [2], [3], [4], [5]])
+    expect(spots.get(spotKey(events[0]))).toEqual([0, 1])
+    expect(events.map((e) => [e.lat, e.lon])).toEqual(before)
+    expect(events[1]).toMatchObject({ lat: 53.8023, lon: -1.54678 })
   })
 })

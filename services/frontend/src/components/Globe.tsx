@@ -37,6 +37,8 @@ export interface GlobeProps {
   /** The view has been still for 300 ms. */
   onSettle: (view: View) => void
   onEvent: (i: number) => void
+  /** A tap on the count marker for the events at one spot: the spot, as `spotKey` writes it. */
+  onSpot: (spot: string) => void
   /** A tap on bare globe, with the app zoom at the time. */
   onTap: (at: LatLon, zoom: number) => void
   onError: (message: string) => void
@@ -181,14 +183,18 @@ export default function Globe(props: GlobeProps) {
         const onClick = (e: MapMouseEvent | MapTouchEvent) => {
           touched()
           const hits = hit(e.point) as unknown as Hit[]
-          const cluster = hits.find((f) => f.layer?.id === 'event-clusters')
+          // The round count markers are clusters, which zoom in, and the events at one spot, which open that spot.
+          const badge = hits.find((f) => f.layer?.id === 'event-clusters')
           const pin = hits.find((f) => f.layer?.id === 'event-pins')
+          const spot = badge?.properties?.spot
           if (pin) {
             latest.current.onEvent(Number(pin.properties?.i))
-          } else if (cluster) {
+          } else if (badge && typeof spot === 'string') {
+            latest.current.onSpot(spot)
+          } else if (badge) {
             const source = map.getSource('events') as GeoJSONSource
-            const [lng, lat] = cluster.geometry.coordinates
-            source.getClusterExpansionZoom(Number(cluster.properties?.cluster_id), (err, zoom) => {
+            const [lng, lat] = badge.geometry.coordinates
+            source.getClusterExpansionZoom(Number(badge.properties?.cluster_id), (err, zoom) => {
               if (err || zoom == null) return
               map.easeTo({ center: [lng, lat], zoom: Math.min(zoom + 0.25, map.getMaxZoom()), duration: reduced() ? 0 : 600 })
             })
@@ -239,8 +245,8 @@ export default function Globe(props: GlobeProps) {
   // Keep the map's data in step with the app.
   useEffect(() => {
     if (!ready) return
-    ;(mapRef.current?.getSource('events') as GeoJSONSource | undefined)?.setData(eventFeatures(events, shown))
-  }, [ready, events, shown])
+    ;(mapRef.current?.getSource('events') as GeoJSONSource | undefined)?.setData(eventFeatures(events, shown, selected))
+  }, [ready, events, shown, selected])
   useEffect(() => {
     if (!ready) return
     ;(mapRef.current?.getSource('selected') as GeoJSONSource | undefined)?.setData(selectedFeatures(events, selected))
@@ -263,7 +269,7 @@ export default function Globe(props: GlobeProps) {
     if (ready) (mapRef.current?.getSource('cities') as GeoJSONSource | undefined)?.setData(cityFeatures(cities))
   }, [ready, cities])
 
-  return <div ref={box} className="globe" role="application" aria-label="Interactive globe. Drag to rotate, pinch or scroll to zoom, tap a marker for the event, or a city to see what is on there." />
+  return <div ref={box} className="globe" role="application" aria-label="Interactive globe. Drag to rotate, pinch or scroll to zoom, tap a marker for the event, a number for the events in one place, or a city to see what is on there." />
 }
 
 /** Padding that lifts the globe's centre to `ty` of the height, above the sheet. */
@@ -296,11 +302,12 @@ function setupLayers(map: MapboxMap, p: GlobeProps, S: number) {
   map.addSource('cities', { type: 'geojson', data: cityFeatures(p.cities) })
   map.addSource('events', {
     type: 'geojson',
-    data: eventFeatures(p.events, p.shown),
+    data: eventFeatures(p.events, p.shown, p.selected),
     cluster: true,
     clusterRadius: 44,
     clusterMaxZoom: 16,
-    clusterProperties: { lit: ['max', ['get', 'lit']] },
+    // `n` is how many events a feature stands for, so a cluster counts events, not the markers inside it.
+    clusterProperties: { lit: ['max', ['get', 'lit']], n: ['+', ['get', 'n']] },
   })
   map.addSource('selected', { type: 'geojson', data: selectedFeatures(p.events, p.selected) })
   map.addSource('me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
@@ -328,11 +335,14 @@ function setupLayers(map: MapboxMap, p: GlobeProps, S: number) {
     })
   })
 
+  // A round count marker is a cluster, or the events at one spot (which never split, and open that spot when tapped).
+  const counted = ['any', ['has', 'point_count'], ['has', 'spot']]
+  const n = ['get', 'n']
   addLayer(map, {
     id: 'event-pins',
     type: 'symbol',
     source: 'events',
-    filter: ['!', ['has', 'point_count']],
+    filter: ['has', 'i'],
     layout: { 'icon-image': ['get', 'img'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['get', 'k'] },
     paint: { 'icon-opacity': ['get', 'lit'] },
   })
@@ -340,14 +350,14 @@ function setupLayers(map: MapboxMap, p: GlobeProps, S: number) {
     id: 'event-halo',
     type: 'circle',
     source: 'events',
-    filter: ['has', 'point_count'],
+    filter: counted,
     paint: { 'circle-radius': 22, 'circle-color': '#E8EEF3', 'circle-opacity': ['*', 0.2, ['get', 'lit']] },
   })
   addLayer(map, {
     id: 'event-clusters',
     type: 'circle',
     source: 'events',
-    filter: ['has', 'point_count'],
+    filter: counted,
     paint: {
       'circle-radius': 17, 'circle-color': '#E8EEF3', 'circle-opacity': ['get', 'lit'],
       'circle-stroke-width': 2, 'circle-stroke-color': '#0C1824', 'circle-stroke-opacity': ['get', 'lit'],
@@ -357,9 +367,9 @@ function setupLayers(map: MapboxMap, p: GlobeProps, S: number) {
     id: 'event-counts',
     type: 'symbol',
     source: 'events',
-    filter: ['has', 'point_count'],
+    filter: counted,
     layout: {
-      'text-field': ['get', 'point_count_abbreviated'],
+      'text-field': ['case', ['>=', n, 1000], ['concat', ['to-string', ['/', ['round', ['/', n, 100]], 10]], 'k'], ['to-string', n]],
       'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
       'text-size': 14,
       'text-allow-overlap': true,

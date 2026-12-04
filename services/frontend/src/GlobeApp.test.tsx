@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import GlobeApp from './GlobeApp'
 import type { DatesFile } from './lib/detail'
+import { spotKey } from './lib/events'
 import { DATES, world as makeWorld } from './lib/fixtures'
 import type { GlobeProps } from './components/Globe'
 
@@ -179,13 +180,67 @@ describe('tapping the globe', () => {
   })
 })
 
+describe('the events at one spot', () => {
+  const tapSpot = (world: ReturnType<typeof makeWorld>, i = 0) => act(async () => globe.props.onSpot(spotKey(world.events[i])))
+
+  it('open in the sheet when their count marker is tapped, and the globe flies there', async () => {
+    const { world } = setup()
+    await tapSpot(world)
+    expect(screen.getByRole('heading', { level: 2, name: 'Leeds' })).toBeInTheDocument()
+    expect(screen.getByText('2 events here')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Fishies/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Hamlet/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Carols/ })).not.toBeInTheDocument()
+    expect(globe.flyTo).toHaveBeenCalledWith(-1.54678, 53.8023, 90, 0.32)
+    expect(globe.props.ty).toBe(0.32)
+    // The rest of the map dims behind it.
+    expect(globe.props.shown.filter((s) => s.lit).map((s) => s.i)).toEqual([0, 1])
+    expect(globe.props.shown).toHaveLength(6)
+    expect(globe.props.selected).toBeNull()
+  })
+
+  it('do not zoom the globe back out when it is already closer', async () => {
+    const { world } = setup()
+    globe.view.mockReturnValue({ lon: -1.5, lat: 53.8, zoom: 400 })
+    await tapSpot(world)
+    expect(globe.flyTo).toHaveBeenCalledWith(-1.54678, 53.8023, 400, 0.32)
+  })
+
+  it('list the event that is opened from them again when you go back', async () => {
+    const { user, world } = setup()
+    await tapSpot(world)
+    await user.click(screen.getByRole('button', { name: /Hamlet/ }))
+    expect(globe.props.selected).toBe(1)
+    expect(screen.getByRole('heading', { level: 2, name: 'Hamlet' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Leeds' }))
+    expect(globe.props.selected).toBeNull()
+    expect(screen.getByText('2 events here')).toBeInTheDocument()
+  })
+
+  it('stop dimming the rest of the map when the panel is closed', async () => {
+    const { user, world } = setup()
+    await tapSpot(world)
+    await user.click(screen.getByRole('button', { name: 'Close panel' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Find your next event' })).toBeInTheDocument()
+    expect(globe.props.shown.every((s) => s.lit)).toBe(true)
+  })
+
+  it('are ignored when the spot is not known', async () => {
+    setup()
+    await act(async () => globe.props.onSpot('0.0000:0.0000'))
+    expect(globe.flyTo).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { level: 2, name: 'Find your next event' })).toBeInTheDocument()
+  })
+})
+
 describe('an event', () => {
-  it('opens from the list: flies to it, takes it off the cluster layer, and shows its panel', async () => {
+  it('opens from the list: flies to it, selects it on the globe, and shows its panel', async () => {
     const { user } = setup()
     await user.type(search(user), 'leeds{Enter}')
     await user.click(screen.getByRole('button', { name: /Hamlet/ }))
     expect(globe.props.selected).toBe(1)
-    expect(globe.props.shown.some((s) => s.i === 1)).toBe(false)
+    // The globe leaves a lone selected event to its own layer, but keeps it in the count where it shares a spot.
+    expect(globe.props.shown.some((s) => s.i === 1)).toBe(true)
     expect(globe.flyTo).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 90, 0.32)
     expect(screen.getByRole('heading', { level: 2, name: 'Hamlet' })).toBeInTheDocument()
     expect(screen.getByText('Sat 5 December 2026 · 19:30')).toBeInTheDocument()

@@ -1,5 +1,6 @@
 import { world as makeWorld } from './fixtures'
-import { focusFor, type Focus, type World } from './places'
+import { spotKey } from './events'
+import { focusFor, spotFocus, type Focus, type World } from './places'
 import { byDate, countryChips, listModel, type EventRow } from './sheet'
 
 let w: World
@@ -28,6 +29,18 @@ describe('listModel on the world view', () => {
   it('limits the list to the chosen month', () => {
     const m = listModel(w, { pf: null, fids: [], mi: 1, ...noFilter })
     expect(m.rows.slice(1).map((r) => (r as EventRow).title)).toEqual(['Short films'])
+  })
+})
+
+describe('listModel for a spot', () => {
+  it('titles the sheet with the spot, and counts the events here that the month leaves', () => {
+    const pf = spotFocus(w, spotKey(w.events[0]))!
+    const all = listModel(w, { pf, fids: pf.ids, mi: -1, ...noFilter })
+    expect(all.title).toBe('Leeds')
+    expect(all.sub).toBe('2 events here')
+    expect(all.rows.map((r) => (r as EventRow).title)).toEqual(['Fishies', 'Hamlet'])
+    // The month narrows the list, and the count with it.
+    expect(listModel(w, { pf, fids: [1], mi: 0, ...noFilter }).sub).toBe('1 event here')
   })
 })
 
