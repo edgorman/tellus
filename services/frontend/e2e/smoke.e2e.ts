@@ -11,6 +11,13 @@ test('the globe screen loads: search, about, and the events list', async ({ page
   await expect(page.getByRole('heading', { level: 2, name: 'London' })).toBeVisible()
 })
 
+test('a link to an event that is no longer there says so, and the address goes back to plain', async ({ page }) => {
+  await page.goto('/?event=no-such-event')
+  await expect(page.getByText(/That event isn’t on Tellus any more/)).toBeVisible()
+  expect(new URL(page.url()).search).toBe('')
+  await expect(page.getByRole('textbox', { name: 'Search a place or ask about events' })).toBeVisible()
+})
+
 test('the events, dates and towns files are served', async ({ request }) => {
   const events = await request.get('/data/events.json')
   expect(events.ok()).toBe(true)

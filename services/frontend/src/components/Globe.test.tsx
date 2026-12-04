@@ -67,8 +67,11 @@ const fake = vi.hoisted(() => {
     getZoom() {
       return this.zoom
     }
+    getMinZoom() {
+      return this.opts.minZoom as number
+    }
     getMaxZoom() {
-      return 17
+      return this.opts.maxZoom as number
     }
     getContainer() {
       return this.container
@@ -173,6 +176,20 @@ describe('creating the map', () => {
     expect(towns.find((l) => l.id === 'towns-0')!.filter).toEqual(['>=', ['get', 'pop'], 150])
     expect(towns.find((l) => l.id === 'towns-1')!.filter).toEqual(['all', ['>=', ['get', 'pop'], 40], ['<', ['get', 'pop'], 150]])
     expect(towns.find((l) => l.id === 'towns-3')!.filter).toEqual(['all', ['>=', ['get', 'pop'], 0], ['<', ['get', 'pop'], 12]])
+  })
+
+  it('fades the atmosphere out over the zoom range the map allows', async () => {
+    const { map } = await mount()
+    const fog = map.setFog.mock.calls[0][0] as Record<string, unknown[]>
+    const zooms = (e: unknown[]) => e.slice(3).filter((_, i) => i % 2 === 0) as number[]
+    const min = map.opts.minZoom as number
+    const max = map.opts.maxZoom as number
+    for (const property of ['color', 'high-color', 'horizon-blend']) {
+      const z = zooms(fog[property])
+      expect(fog[property].slice(0, 3)).toEqual(['interpolate', ['linear'], ['zoom']])
+      expect(z[0]).toBeCloseTo(min, 3)
+      expect(z[z.length - 1]).toBeCloseTo(min + 0.6 * (max - min), 3)
+    }
   })
 
   it('registers a picture for each topic, in two sizes, and the city dot', async () => {
@@ -283,6 +300,23 @@ describe('moving around', () => {
     expect(last.center[1]).toBe(80)
     expect(last.zoom).toBeCloseTo(zoomToMapbox(20000, SIDE), 6)
     expect(map.flyTo.mock.calls.every(([o]) => (o as { duration: number }).duration <= 3400)).toBe(true)
+  })
+
+  it('holds a flight asked for before the map has loaded, and makes it once it has', async () => {
+    const ref = createRef<GlobeHandle>()
+    render(<Globe ref={ref} {...props()} />)
+    // Not even created yet: Mapbox is imported on demand.
+    ref.current!.flyTo(-1.5, 53.8, 250, 0.32)
+    await vi.waitFor(() => expect(fake.FakeMap.last).toBeDefined())
+    const map = fake.FakeMap.last
+    ref.current!.flyTo(2.35, 48.86, 90, 0.32)
+    // Created, but the style has not loaded: the globe has no padding or layers to fly with yet.
+    expect(map.flyTo).not.toHaveBeenCalled()
+    await act(async () => map.emit('style.load'))
+    // Only the last one is made, after the padding is set, which would otherwise cut it short.
+    expect(map.flyTo).toHaveBeenCalledTimes(1)
+    expect(map.flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [2.35, 48.86], zoom: expect.closeTo(zoomToMapbox(90, SIDE), 6) }))
+    expect(map.easeTo.mock.invocationCallOrder[0]).toBeLessThan(map.flyTo.mock.invocationCallOrder[0])
   })
 
   it('moves the globe up for the sheet as part of the flight, so the sheet does not cut it short', async () => {

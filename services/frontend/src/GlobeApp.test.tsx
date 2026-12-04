@@ -41,6 +41,7 @@ function setup(loadDates: () => Promise<DatesFile> = noDates) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   globe.flyTo.mockClear()
   globe.view.mockReturnValue({ lon: -8, lat: 30, zoom: 1 })
   browser.downloadFile.mockClear()
@@ -242,11 +243,33 @@ describe('an event', () => {
   })
 
   it('shares, and says when it was copied instead', async () => {
-    const { user } = setup()
+    const { user, world } = setup()
     await act(async () => globe.props.onEvent(4))
     await user.click(screen.getByRole('button', { name: 'Share' }))
-    expect(browser.shareOrCopy).toHaveBeenCalledWith({ title: 'Cheese fair', text: 'Cheese fair · Paris, France · Wed 3 February' })
+    expect(browser.shareOrCopy).toHaveBeenCalledWith({
+      title: 'Cheese fair',
+      text: 'Cheese fair · Paris, France · Wed 3 February',
+      url: 'http://localhost:3000/?event=' + world.events[4].id,
+    })
     expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument()
+  })
+
+  it('links to the venue on Google Maps from the event, and not from each date row', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      setup(async () => DATES)
+      await act(async () => globe.props.onEvent(0))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(800)
+      })
+      const link = screen.getByRole('link', { name: 'Open in maps' })
+      expect(link).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=O2%20Academy%20Leeds%2C%20Leeds%2C%20United%20Kingdom')
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+      expect(screen.getAllByRole('link', { name: /maps/i })).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   describe('with a list of dates', () => {
@@ -255,7 +278,7 @@ describe('an event', () => {
     it('loads them after the globe is up, and lists them with calendar and share for each', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const load = vi.fn(async () => DATES)
-      const { user } = setup(load)
+      const { user, world } = setup(load)
       expect(load).not.toHaveBeenCalled()
       await act(async () => globe.props.onEvent(0))
       expect(screen.getByText('Loading dates…')).toBeInTheDocument()
@@ -269,7 +292,12 @@ describe('an event', () => {
       await user.click(screen.getByRole('button', { name: /^Add to calendar: Fishies, Wed 9 Dec 2026/ }))
       expect(browser.downloadFile).toHaveBeenCalledWith('event-2026-12-09.ics', expect.stringContaining('DTSTART:20261209T213000'))
       await user.click(screen.getByRole('button', { name: /^Share: Fishies, Wed 2 Dec 2026/ }))
-      expect(browser.shareOrCopy).toHaveBeenCalledWith({ title: 'Fishies', text: 'Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30', url: 'https://example.com/d1' })
+      // The link goes back to the event here, not to the booking page the row's Open button leads to.
+      expect(browser.shareOrCopy).toHaveBeenCalledWith({
+        title: 'Fishies',
+        text: 'Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30',
+        url: 'http://localhost:3000/?event=' + world.events[0].id,
+      })
     })
 
     it('says when they could not load', async () => {
@@ -433,6 +461,44 @@ describe('the sheet', () => {
   })
 })
 
+describe('a shared link', () => {
+  const open = (query: string) => window.history.pushState(null, '', '/' + query)
+
+  it('opens the event it names and flies to it, then tidies the address', async () => {
+    const cheese = makeWorld().events[4]
+    open('?event=' + cheese.id + '&utm=x#top')
+    setup()
+    expect(globe.props.selected).toBe(4)
+    expect(screen.getByRole('heading', { level: 2, name: 'Cheese fair' })).toBeInTheDocument()
+    expect(globe.flyTo).toHaveBeenCalledWith(cheese.lon, cheese.lat, 90, 0.32)
+    expect(window.location.search + window.location.hash).toBe('?utm=x#top')
+  })
+
+  it('opens one of several events that share a spot', async () => {
+    const hamlet = makeWorld().events[1]
+    open('?event=' + hamlet.id)
+    setup()
+    expect(globe.props.selected).toBe(1)
+    expect(screen.getByRole('heading', { level: 2, name: 'Hamlet' })).toBeInTheDocument()
+  })
+
+  it('says so, and shows the world, when the event is no longer in the data', async () => {
+    open('?event=gone')
+    setup()
+    expect(screen.getByRole('status')).toHaveTextContent('That event isn’t on Tellus any more')
+    expect(globe.props.selected).toBeNull()
+    expect(globe.flyTo).not.toHaveBeenCalled()
+    expect(window.location.search).toBe('')
+  })
+
+  it('leaves a plain address alone', () => {
+    setup()
+    expect(globe.props.selected).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(globe.flyTo).not.toHaveBeenCalled()
+  })
+})
+
 describe('when the map cannot load', () => {
   it('says so, and the events can still be browsed', async () => {
     const { user } = setup()
@@ -441,5 +507,100 @@ describe('when the map cannot load', () => {
     expect(screen.getByText('Invalid token')).toBeInTheDocument()
     await expand(user)
     expect(screen.getByText('Fishies')).toBeInTheDocument()
+  })
+})
+
+describe('the side controls and date pill', () => {
+  // jsdom has no layout, so give the screen and the sheet sizes, and let a test change the sheet's height.
+  const watchers = new Set<() => void>()
+  let screenSize: { W: number; H: number }
+  let sheetH: number
+  beforeEach(() => {
+    screenSize = { W: 390, H: 844 }
+    sheetH = 194
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        notify: () => void
+        constructor(notify: () => void) {
+          this.notify = notify
+        }
+        observe() {
+          watchers.add(this.notify)
+          this.notify()
+        }
+        disconnect() {
+          watchers.delete(this.notify)
+        }
+      },
+    )
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => screenSize.W)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => screenSize.H)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { height: this.classList.contains('tl-dock') ? sheetH : 0 } as DOMRect
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    watchers.clear()
+  })
+
+  const bottoms = () => ({
+    side: screen.getByRole('button', { name: 'Zoom out to the whole world' }).parentElement!.style.bottom,
+    pill: screen.getByRole('button', { name: /^Dates:/ }).style.bottom,
+  })
+  const resizeSheet = (h: number) => {
+    sheetH = h
+    act(() => watchers.forEach((notify) => notify()))
+  }
+
+  it('ride just above the sheet on a phone, and move up with it', () => {
+    screenSize = { W: 390, H: 844 }
+    sheetH = 194
+    setup()
+    expect(bottoms()).toEqual({ side: '204px', pill: '204px' })
+    resizeSheet(300)
+    expect(bottoms()).toEqual({ side: '310px', pill: '310px' })
+  })
+
+  it('stay where they are on a wide screen while the sheet grows', () => {
+    screenSize = { W: 1440, H: 900 }
+    sheetH = 194
+    setup()
+    expect(bottoms()).toEqual({ side: '204px', pill: '204px' })
+    resizeSheet(600)
+    expect(bottoms()).toEqual({ side: '204px', pill: '204px' })
+    expect(screen.getByRole('button', { name: 'Zoom out to the whole world' }).parentElement).toHaveStyle({ opacity: '1' })
+  })
+
+  it.each([
+    [879, '310px'],
+    [880, '204px'],
+  ])('switch at 880 px, the width where the sheet leaves room beside it (%i px)', (W, side) => {
+    screenSize = { W, H: 900 }
+    sheetH = 300
+    setup()
+    expect(bottoms().side).toBe(side)
+  })
+
+  it('stay above the on-screen keyboard on a wide screen', () => {
+    screenSize = { W: 1024, H: 700 }
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 400, offsetTop: 0 }))
+    vi.stubGlobal('innerHeight', 700)
+    setup()
+    act(() => window.visualViewport!.dispatchEvent(new Event('resize')))
+    expect(bottoms().side).toBe('504px')
+  })
+
+  it('leave the toast riding the sheet on a wide screen', async () => {
+    screenSize = { W: 1440, H: 900 }
+    sheetH = 300
+    const { user } = setup()
+    browser.locate.mockResolvedValueOnce('unavailable')
+    await user.click(screen.getByRole('button', { name: 'Zoom to my location' }))
+    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect(screen.getByRole('status').parentElement!.style.bottom).toBe('398px')
+    expect(bottoms().side).toBe('204px')
   })
 })

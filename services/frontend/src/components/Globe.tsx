@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import type { AnyLayer, GeoJSONSource, Map as MapboxMap, MapMouseEvent, MapTouchEvent } from 'mapbox-gl'
+import { atmosphereFog } from '../lib/atmosphere'
 import { GROUPS, type GroupKey } from '../lib/categories'
 import type { TellusEvent } from '../lib/events'
 import {
@@ -69,21 +70,30 @@ export default function Globe(props: GlobeProps) {
     latest.current = props
   })
 
+  // The last flight asked for before the style had loaded, which the map can't start yet: a shared link asks on arrival.
+  const pendingFlight = useRef<Parameters<GlobeHandle['flyTo']> | null>(null)
+  const styleLoaded = useRef(false)
+
   const side = () => Math.min(box.current?.clientWidth || 390, box.current?.clientHeight || 844)
 
+  function flyTo(...[lon, lat, zoom, to = latest.current.ty]: Parameters<GlobeHandle['flyTo']>) {
+    const map = mapRef.current
+    if (!map || !styleLoaded.current) {
+      pendingFlight.current = [lon, lat, zoom, to]
+      return
+    }
+    const S = side()
+    const c = map.getCenter()
+    const cur = mapboxToZoom(map.getZoom(), S)
+    const z = clampZoom(zoom)
+    // Longer for bigger hops, in distance and in zoom.
+    const duration = Math.min(3400, 650 + 240 * Math.abs(Math.log2(z / cur)) + Math.min(900, 8 * Math.abs(wrap(lon - c.lng)) + 8 * Math.abs(lat - c.lat)))
+    appliedTy.current = to
+    map.flyTo({ center: [lon, Math.max(-80, Math.min(80, lat))], zoom: zoomToMapbox(z, S), duration, padding: paddingFor(map, to), essential: false })
+  }
+
   useImperativeHandle(ref, () => ({
-    flyTo(lon, lat, zoom, to = latest.current.ty) {
-      const map = mapRef.current
-      if (!map) return
-      const S = side()
-      const c = map.getCenter()
-      const cur = mapboxToZoom(map.getZoom(), S)
-      const z = clampZoom(zoom)
-      // Longer for bigger hops, in distance and in zoom.
-      const duration = Math.min(3400, 650 + 240 * Math.abs(Math.log2(z / cur)) + Math.min(900, 8 * Math.abs(wrap(lon - c.lng)) + 8 * Math.abs(lat - c.lat)))
-      appliedTy.current = to
-      map.flyTo({ center: [lon, Math.max(-80, Math.min(80, lat))], zoom: zoomToMapbox(z, S), duration, padding: paddingFor(map, to), essential: false })
-    },
+    flyTo,
     view() {
       const map = mapRef.current
       if (!map) return null
@@ -157,17 +167,16 @@ export default function Globe(props: GlobeProps) {
           if (loaded) return
           loaded = true
           setupLayers(map, latest.current, side())
-          map.setFog({
-            color: 'rgb(11, 22, 33)',
-            'high-color': 'rgb(24, 58, 92)',
-            'horizon-blend': 0.035,
-            'space-color': 'rgb(5, 8, 12)',
-            'star-intensity': 0.75,
-          })
+          // The zoom limits are set once, when the map is made, so the fade is too.
+          map.setFog(atmosphereFog(map.getMinZoom(), map.getMaxZoom()))
           appliedTy.current = latest.current.ty
           applyPadding(map, latest.current.ty, 0)
+          styleLoaded.current = true
           setReady(true)
           scheduleSettle()
+          const pending = pendingFlight.current
+          pendingFlight.current = null
+          if (pending) flyTo(...pending)
         })
 
         map.on('move', scheduleSettle)
@@ -233,6 +242,7 @@ export default function Globe(props: GlobeProps) {
     })()
     return () => {
       cancelled = true
+      styleLoaded.current = false
       setReady(false)
       dispose()
     }

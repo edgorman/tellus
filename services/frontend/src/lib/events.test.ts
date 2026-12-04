@@ -1,4 +1,4 @@
-import { buildMonths, fanOutStacks, norm, parseEvents } from './events'
+import { buildMonths, eventId, fanOutStacks, norm, parseEvents, type RawRow } from './events'
 import { AS_OF, ROWS } from './fixtures'
 
 describe('buildMonths', () => {
@@ -67,5 +67,39 @@ describe('fanOutStacks', () => {
     fanOutStacks(a)
     fanOutStacks(b)
     expect(a.map((e) => [e.lat, e.lon])).toEqual(b.map((e) => [e.lat, e.lon]))
+  })
+})
+
+describe('eventId', () => {
+  const events = parseEvents(ROWS, buildMonths(AS_OF))
+
+  it('gives every event a short id made of letters and digits', () => {
+    events.forEach((e) => expect(e.id).toMatch(/^[0-9a-z]{1,7}$/))
+    expect(new Set(events.map((e) => e.id)).size).toBe(events.length)
+  })
+
+  it('is the same for the same event whatever the date, the row order, or where the markers fan out', () => {
+    const moved: RawRow[] = ROWS.map((r) => [r[0] + 1, r[1] + 1, r[2], 'Mar 9', r[4], r[5], r[6], r[7]])
+    const reordered = parseEvents([...moved].reverse(), buildMonths(AS_OF))
+    fanOutStacks(reordered)
+    events.forEach((e) => expect(reordered.find((x) => x.title === e.title)?.id).toBe(e.id))
+  })
+
+  it('tells apart the same title at different venues, and in different places', () => {
+    expect(eventId('Quiz', 'The Anchor', 'Leeds, United Kingdom')).not.toBe(eventId('Quiz', 'The Plough', 'Leeds, United Kingdom'))
+    expect(eventId('Quiz', undefined, 'Leeds, United Kingdom')).not.toBe(eventId('Quiz', undefined, 'York, United Kingdom'))
+    // Fields don't run into each other.
+    expect(eventId('ab', 'c', 'd')).not.toBe(eventId('a', 'bc', 'd'))
+  })
+
+  it('numbers the second and later of the very same event, in row order', () => {
+    const row: RawRow = [53.8, -1.5, 'music', 'Dec 2', 'Fishies', 'Leeds, United Kingdom', 0, { v: 'O2 Academy Leeds' }]
+    const [a, b, c] = parseEvents([row, row, row], buildMonths(AS_OF))
+    expect(b.id).toBe(a.id + '-2')
+    expect(c.id).toBe(a.id + '-3')
+  })
+
+  it('does not change, because shared links already carry these (32-bit FNV-1a of title, venue and place, checked against a second implementation)', () => {
+    expect(events.map((e) => e.id)).toEqual(['1kkma3r', '83826x', '16cg22p', 'xnajnr', '117vppa', 'z7fnl2'])
   })
 })
