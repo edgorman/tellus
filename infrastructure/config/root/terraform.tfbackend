@@ -1,2 +1,2 @@
-bucket = "myapp-terraform-state"
+bucket = "tellus-events-terraform-state"
 prefix = "root"
