@@ -125,6 +125,7 @@ export function listModel(w: World, { pf, fids, mi, filter, sub }: ListInput): L
   }
   // The events here that the topic and month leave: the count on the spot's marker.
   if (pf.kind === 'spot') subtitle = eventCount(ids.length) + ' here'
+  else if (pf.kind === 'search') subtitle = eventCount(ids.length) + ' found'
   const rows: Row[] = ids.slice(0, MAX_ROWS).map((i) => eventRow(w, i))
   if (ids.length > MAX_ROWS) rows.push({ type: 'head', text: ids.length - MAX_ROWS + ' more · zoom in or use the filters to narrow down' })
   if (!rows.length) rows.push({ type: 'head', text: pf.ids.length === 0 ? 'No upcoming events here yet' : 'Nothing on this month' })

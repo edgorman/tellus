@@ -138,3 +138,14 @@ describe('eventSheetHeight', () => {
     expect(eventSheetHeight(447, 300)).toBe(240)
   })
 })
+
+describe('listModel for a search', () => {
+  it('titles the sheet with the search and counts the events found, which the month leaves', () => {
+    const pf: Focus = { id: 'search:x', kind: 'search', title: '“x”', ids: [0, 1, 3] }
+    const m = listModel(w, { pf, fids: [0, 1, 3], mi: -1, ...noFilter })
+    expect(m.title).toBe('“x”')
+    expect(m.sub).toBe('3 events found')
+    expect(m.rows.map((r) => (r as EventRow).title)).toEqual(['Fishies', 'Hamlet', 'Carols'])
+    expect(listModel(w, { pf, fids: [3], mi: 0, ...noFilter }).sub).toBe('1 event found')
+  })
+})

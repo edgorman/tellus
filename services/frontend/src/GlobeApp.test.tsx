@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import GlobeApp from './GlobeApp'
 import type { DatesFile } from './lib/detail'
 import { spotKey } from './lib/events'
-import { DATES, world as makeWorld } from './lib/fixtures'
+import { DATES, searchWorld, world as makeWorld } from './lib/fixtures'
 import { townZoom, withTowns, type Town } from './lib/places'
 import type { GlobeProps } from './components/Globe'
 
@@ -194,10 +194,77 @@ describe('searching', () => {
     })
   })
 
+  describe('for events', () => {
+    const withEvents = () => {
+      const user = userEvent.setup()
+      render(<GlobeApp world={searchWorld()} config={config} loadDates={noDates} />)
+      return user
+    }
+
+    it('flies to a suggested event and opens it, as a tap on its pin does', async () => {
+      const user = withEvents()
+      await user.type(search(user), 'fish')
+      await user.click(screen.getByRole('option', { name: /Fishies.*O2 Academy Leeds/ }))
+      expect(globe.flyTo).toHaveBeenCalledWith(-1.54678, 53.8023, 90, 0.26)
+      expect(globe.props.selected).toBe(0)
+      expect(screen.getByRole('heading', { name: 'Fishies' })).toBeInTheDocument()
+      expect(search(user)).toHaveValue('')
+    })
+
+    it('goes to an event named in full and sent', async () => {
+      const user = withEvents()
+      await user.type(search(user), 'O2 Academy Leeds{Enter}')
+      expect(globe.flyTo).toHaveBeenCalledWith(-1.54678, 53.8023, 90, 0.26)
+      expect(globe.props.selected).toBe(0)
+      expect(screen.queryByText('Not sure about that')).not.toBeInTheDocument()
+    })
+
+    it('lists the events at a venue, as a tap on their count marker does', async () => {
+      const user = withEvents()
+      await user.type(search(user), 'soho')
+      await user.click(screen.getByRole('option', { name: /Soho Comedy Club.*3 events/ }))
+      expect(globe.flyTo).toHaveBeenCalledWith(-0.1365, 51.5136, 90, 0.32)
+      expect(screen.getByRole('heading', { level: 2, name: 'Soho Comedy Club' })).toBeInTheDocument()
+      expect(screen.getByText('3 events here')).toBeInTheDocument()
+    })
+
+    it('lists events in several places and frames them, with the others dimmed', async () => {
+      const user = withEvents()
+      await user.type(search(user), 'saturday night comedy{Enter}')
+      expect(screen.getByRole('heading', { level: 2, name: '“saturday night comedy”' })).toBeInTheDocument()
+      expect(screen.getByText('2 events found')).toBeInTheDocument()
+      const [lon, lat, zoom, ty] = globe.flyTo.mock.calls.at(-1)!
+      expect(lon).toBeCloseTo((-2.2426 + -0.1365) / 2, 6)
+      expect(lat).toBeCloseTo((53.4808 + 51.5136) / 2, 6)
+      // Manchester to London is about 260 km: far enough out to hold both, in far enough that they are not specks.
+      expect(zoom).toBeGreaterThan(5)
+      expect(zoom).toBeLessThan(60)
+      expect(ty).toBe(0.32)
+      expect(globe.props.shown.filter((x) => x.lit).map((x) => x.i)).toEqual([6, 7])
+      expect(search(user)).toHaveValue('')
+    })
+
+    it('lists events too far apart to frame, and flies out to show them', async () => {
+      const user = withEvents()
+      await user.type(search(user), 'open mic{Enter}')
+      expect(screen.getByText('2 events found')).toBeInTheDocument()
+      expect(globe.flyTo).toHaveBeenLastCalledWith(-8, 30, 1, 0.32)
+      expect(globe.props.shown.filter((x) => x.lit).map((x) => x.i)).toEqual([9, 12])
+    })
+
+    it('drops the topic chosen before, so the events found are not hidden by it', async () => {
+      const user = withEvents()
+      await user.type(search(user), 'whats on{Enter}')
+      await user.click(screen.getByRole('button', { name: /^Festivals & food/ }))
+      await user.type(search(user), 'soho comedy club{Enter}')
+      expect(screen.getByText('3 events here')).toBeInTheDocument()
+    })
+  })
+
   it('goes to a suggested city: flies there and lists its events, with a way back up', async () => {
     const { user } = setup()
     await user.type(search(user), 'lee')
-    await user.click(screen.getByRole('option', { name: /Leeds/ }))
+    await user.click(screen.getByRole('option', { name: /^Leeds/ }))
     expect(globe.flyTo).toHaveBeenCalledWith(-1.55, 53.79, 250, 0.32)
     expect(screen.getByRole('heading', { level: 2, name: 'Leeds' })).toBeInTheDocument()
     expect(screen.getByText('Fishies')).toBeInTheDocument()

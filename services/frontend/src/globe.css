@@ -145,7 +145,8 @@
   min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: #e8eef3; font-size: 15px; text-align: left;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.tl-sug small { font-size: 12px; color: #9fb0bf; }
+.tl-sug span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-sug small { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #9fb0bf; }
 
 .tl-search { flex: none; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); transition: background-color 0.2s ease; }
 @property --tl-ang { syntax: '<angle>'; inherits: true; initial-value: 0deg; }

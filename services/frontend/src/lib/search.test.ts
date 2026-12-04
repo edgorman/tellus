@@ -1,4 +1,5 @@
-import { world as makeWorld } from './fixtures'
+import { spotKey } from './events'
+import { searchWorld, world as makeWorld } from './fixtures'
 import { withTowns, type Town, type World } from './places'
 import { interpretQuery, suggest } from './search'
 
@@ -177,5 +178,111 @@ describe('suggesting towns', () => {
 
   it('has nothing to offer for a town before the towns have loaded', () => {
     expect(suggest(w, 'maidenhead')).toEqual([{ label: 'Ask: “maidenhead”', hint: '', run: { type: 'query', text: 'maidenhead' } }])
+  })
+})
+
+describe('searching for events', () => {
+  let e: World
+  beforeEach(() => {
+    e = searchWorld()
+  })
+
+  it('opens an event by its title, a word of it, or its venue', () => {
+    expect(interpretQuery(e, 'Fishies')).toEqual({ type: 'event', i: 0 })
+    expect(interpretQuery(e, 'carols')).toEqual({ type: 'event', i: 3 })
+    expect(interpretQuery(e, 'short')).toEqual({ type: 'event', i: 2 })
+    expect(interpretQuery(e, 'rio cinema')).toEqual({ type: 'event', i: 2 })
+    expect(interpretQuery(e, 'frog bucket')).toEqual({ type: 'event', i: 6 })
+  })
+
+  it('goes to the venue, not the city in its name, when there is more than one word', () => {
+    expect(interpretQuery(e, 'O2 Academy Leeds')).toEqual({ type: 'event', i: 0 })
+    expect(interpretQuery(e, 'hamlet in leeds')).toEqual({ type: 'event', i: 1 })
+    expect(interpretQuery(e, 'leeds')).toMatchObject({ type: 'focus', focus: { kind: 'city', title: 'Leeds' } })
+  })
+
+  it('opens the spot when the events found are all of it, and lists them otherwise', () => {
+    expect(interpretQuery(e, 'soho comedy club')).toEqual({ type: 'spot', key: spotKey(e.events[7]) })
+    const r = interpretQuery(e, 'saturday night comedy')
+    expect(r).toMatchObject({ type: 'events', focus: { kind: 'search', title: '“saturday night comedy”', ids: [6, 7] } })
+    // Events a world apart are listed, and left for the globe to show from further out.
+    expect(interpretQuery(e, 'open mic')).toMatchObject({ type: 'events', focus: { ids: [9, 12] }, extent: null })
+  })
+
+  it('finds events by a place that is no ranked city, as the text or a topic word would not', () => {
+    expect(interpretQuery(e, 'wood green')).toMatchObject({ type: 'events', focus: { ids: [10, 11] } })
+  })
+
+  it('leaves a ranked city, a country and a town named in full as they were', () => {
+    expect(interpretQuery(e, 'london')).toMatchObject({ type: 'focus', focus: { title: 'London' } })
+    expect(interpretQuery(e, 'uk')).toMatchObject({ type: 'focus', focus: { title: 'United Kingdom' } })
+    const t = withTowns(e, [['Wood Green', 51.59, -0.11, 20, 'GB']])
+    expect(interpretQuery(t, 'wood green')).toEqual({ type: 'town', i: 0 })
+  })
+
+  it('keeps the commands, topics and place questions it had', () => {
+    expect(interpretQuery(e, 'show music')).toMatchObject({ type: 'showAll', focus: { id: 'filter:music' } })
+    expect(interpretQuery(e, 'show theatre')).toMatchObject({ type: 'showAll', focus: { id: 'filter:theatre' } })
+    expect(interpretQuery(e, 'street level in paris')).toMatchObject({ type: 'focus', zoom: 12000, focus: { title: 'Paris' } })
+    expect(interpretQuery(e, 'events in london please')).toMatchObject({ type: 'focus', focus: { title: 'London' } })
+    expect(interpretQuery(e, 'paris france')).toMatchObject({ type: 'focus', focus: { title: 'Paris' } })
+    expect(interpretQuery(e, 'whats on')).toMatchObject({ type: 'showAll', focus: { id: 'filter:all' } })
+    expect(interpretQuery(e, 'what s on')).toMatchObject({ type: 'showAll', focus: { id: 'filter:all' } })
+    for (const [text, want] of [['reset', { type: 'home' }], ['home', { type: 'home' }], ['zoom out', { type: 'zoom', to: 'out' }], ['zoom in', { type: 'zoom', to: 'in' }], ['street', { type: 'zoom', to: 'street' }]] as const) {
+      expect(interpretQuery(e, text)).toEqual(want)
+    }
+    expect(interpretQuery(e, 'help')).toMatchObject({ type: 'note', focus: { title: 'Ask me anything' } })
+  })
+
+  it('reads a topic word on its own as the topic, though it is in some titles and venues', () => {
+    expect(interpretQuery(e, 'comedy')).toMatchObject({ type: 'showAll', focus: { id: 'filter:theatre' } })
+    expect(interpretQuery(e, 'marathon')).toMatchObject({ type: 'showAll', focus: { id: 'filter:sport' } })
+  })
+
+  it('says so when no event matches either', () => {
+    expect(interpretQuery(e, 'qwertyuiop')).toMatchObject({ type: 'note', focus: { title: 'Not sure about that' } })
+    expect(interpretQuery(e, 'fishies zebra')).toMatchObject({ type: 'note', focus: { title: 'Not sure about that' } })
+  })
+})
+
+describe('suggesting events', () => {
+  let e: World
+  beforeEach(() => {
+    e = searchWorld()
+  })
+
+  it('offers an event with its venue, which opens it', () => {
+    expect(suggest(e, 'fish')).toEqual([{ label: 'Fishies', hint: 'O2 Academy Leeds', run: { type: 'result', result: { type: 'event', i: 0 } } }])
+  })
+
+  it('offers a venue with its number of events, which opens them', () => {
+    expect(suggest(e, 'soho')).toEqual([
+      { label: 'Soho Comedy Club', hint: '3 events', run: { type: 'result', result: { type: 'spot', key: spotKey(e.events[7]) } } },
+    ])
+  })
+
+  it('puts events after the places, but keeps two of the five rows for them', () => {
+    // "new" has four places (two cities, two countries); two events starting with it take the last two rows.
+    const more = { ...e, events: [...e.events, { ...e.events[0], title: 'New Year Party', venue: 'Hall A' }, { ...e.events[0], title: 'Newcomers Night', venue: 'Hall B' }] }
+    expect(suggest(e, 'new').map((x) => x.run.type)).toEqual(['city', 'city', 'country', 'country'])
+    const s = suggest(more, 'new')
+    expect(s.map((x) => x.run.type)).toEqual(['city', 'city', 'country', 'result', 'result'])
+    expect(s.slice(3).map((x) => x.label)).toEqual(['New Year Party', 'Newcomers Night'])
+  })
+
+  it('offers cities and events together', () => {
+    const s = suggest(e, 'lee')
+    expect(s[0]).toMatchObject({ label: 'Leeds', run: { type: 'city' } })
+    expect(s.some((x) => x.label === 'Fishies' && x.run.type === 'result')).toBe(true)
+  })
+
+  it('does not repeat a line', () => {
+    const twice = { ...e, events: [...e.events, { ...e.events[0] }] }
+    const s = suggest(twice, 'fishies')
+    expect(s).toHaveLength(1)
+  })
+
+  it('still offers to ask when nothing matches', () => {
+    expect(suggest(e, 'qwerty')).toEqual([{ label: 'Ask: “qwerty”', hint: '', run: { type: 'query', text: 'qwerty' } }])
   })
 })
