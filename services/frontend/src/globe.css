@@ -161,6 +161,7 @@
 
 /* Event panel. */
 .tl-detail { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
+.tl-lead { flex: none; display: flex; flex-direction: column; gap: 12px; }
 .tl-detail h2 { margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 500; font-size: 22px; line-height: 1.25; }
 .tl-detail h3 { margin: 8px 0 4px; font-size: 14px; font-weight: 600; }
 .tl-detail p { margin: 0; font-size: 14px; line-height: 1.5; color: #c9d6e0; }

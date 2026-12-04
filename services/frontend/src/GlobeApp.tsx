@@ -27,8 +27,8 @@ const WIDE = 880
 /** Where the side controls and date pill stay on a wide screen: the height they have over the collapsed sheet. */
 const WIDE_BOTTOM = 204
 
-/** Where the globe's centre sits, as a fraction of the screen height: higher while the sheet is open. */
-const tyFor = (half: boolean) => (half ? 0.32 : 0.4)
+/** Where the globe's centre sits, as a fraction of the screen height: higher while the sheet is open, higher still for an event's taller sheet. */
+const tyFor = (half: boolean, event = false) => (half ? (event ? 0.26 : 0.32) : 0.4)
 
 const TIPS = [
   'Plenty going on, somewhere', 'Earth: still hosting events', 'Everywhere is somewhere to be', 'Pick a spot, any spot',
@@ -182,7 +182,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
   // The globe's centre rides above the sheet, higher while the sheet is open.
-  const ty = tyFor(st.half)
+  const ty = tyFor(st.half, st.sel !== null)
   const events = world.events
 
   // pf is the place the sheet is about: the explicit focus, or the context of the settled view once zoomed in.
@@ -211,14 +211,16 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
   const suggestions = useMemo(() => suggest(world, st.q), [world, st.q])
   const wChips = useMemo(() => (pf ? null : countryChips(world, st.mi)), [world, pf, st.mi])
 
-  // `half` is whether the sheet will be open when the flight ends, which the state does not show yet.
-  const fly = (lon: number, lat: number, zoom: number, half = st.half) => globe.current?.flyTo(lon, lat, zoom, tyFor(half))
+  // `half` is whether the sheet will be open when the flight ends, and `event` whether it will show an event: the state does
+  // not show either yet.
+  const fly = (lon: number, lat: number, zoom: number, half = st.half, event = st.sel !== null) =>
+    globe.current?.flyTo(lon, lat, zoom, tyFor(half, event))
   const here = (): View => globe.current?.view() ?? st.settled
 
   function setFocus(f: Focus) {
     const half = f.ids.length > 0
     patch({ focus: f, half, sel: null, filter: null, sub: null, q: '' })
-    if (f.lon !== undefined && f.lat !== undefined && f.zoom !== undefined) fly(f.lon, f.lat, f.zoom, half)
+    if (f.lon !== undefined && f.lat !== undefined && f.zoom !== undefined) fly(f.lon, f.lat, f.zoom, half, false)
   }
   function goHome() {
     patch({ focus: null, half: false, sel: null, filter: null, sub: null, q: '', settled: HOME })
@@ -234,7 +236,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
       const nf: Focus = ci >= 0 ? focusFor(world, 'city', ci) : { id: 'ev:' + i, kind: 'note', title: ev.place, sub: ev.title, ids: [i] }
       patch({ ...pick, focus: nf, filter: null, sub: null })
     }
-    fly(ev.lon, ev.lat, Math.max(here().zoom, 90), true)
+    fly(ev.lon, ev.lat, Math.max(here().zoom, 90), true, true)
   }
   // A tap on the count marker for the events at one spot: the sheet lists them, and the globe flies in if it is further
   // out. A topic filter stays, so the list matches the count on the marker.
@@ -242,7 +244,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
     const f = spotFocus(world, key)
     if (!f) return
     patch({ focus: f, half: true, sel: null, q: '' })
-    fly(f.lon!, f.lat!, Math.max(here().zoom, 90), true)
+    fly(f.lon!, f.lat!, Math.max(here().zoom, 90), true, false)
   }
   // A shared link, "/?event=<id>", opens that event once and flies to it. The address then goes back to plain, so a reload
   // doesn't repeat it and a copied address doesn't point at an event that is no longer open.
@@ -280,7 +282,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
         break
       case 'showAll':
         setFocus(r.focus)
-        fly(v.lon, v.lat, Math.min(v.zoom, 1.4), r.focus.ids.length > 0)
+        fly(v.lon, v.lat, Math.min(v.zoom, 1.4), r.focus.ids.length > 0, false)
         break
       case 'note':
         setFocus(r.focus)
@@ -325,7 +327,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
       title: par.title,
       go: () => {
         patch({ focus: null, sel: null, filter: null, sub: null, q: '' })
-        fly(par.lon, par.lat, par.zoom)
+        fly(par.lon, par.lat, par.zoom, st.half, false)
       },
     }
   } else if (pf && (pf.kind === 'city' || pf.kind === 'country' || pf.kind === 'region')) {

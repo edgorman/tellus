@@ -342,7 +342,7 @@ describe('an event', () => {
     expect(globe.props.selected).toBe(1)
     // The globe leaves a lone selected event to its own layer, but keeps it in the count where it shares a spot.
     expect(globe.props.shown.some((s) => s.i === 1)).toBe(true)
-    expect(globe.flyTo).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 90, 0.32)
+    expect(globe.flyTo).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 90, 0.26)
     expect(screen.getByRole('heading', { level: 2, name: 'Hamlet' })).toBeInTheDocument()
     expect(screen.getByText('Sat 5 December 2026 · 19:30')).toBeInTheDocument()
     expect(screen.getByText('At Playhouse, Leeds.')).toBeInTheDocument()
@@ -605,6 +605,114 @@ describe('the sheet', () => {
   })
 })
 
+describe('the sheet with an event open', () => {
+  // jsdom has no layout, so say how tall the top of the event (down to its buttons) and the search bar are, and the screen.
+  const watchers = new Set<() => void>()
+  let screenH: number
+  let leadH: number
+  beforeEach(() => {
+    screenH = 844
+    leadH = 339
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        notify: () => void
+        constructor(notify: () => void) {
+          this.notify = notify
+        }
+        observe() {
+          watchers.add(this.notify)
+          this.notify()
+        }
+        disconnect() {
+          watchers.delete(this.notify)
+        }
+      },
+    )
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => 390)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => screenH)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('tl-lead') ? leadH : this.classList.contains('tl-search') ? 72 : 0
+    })
+    // The sheet is as tall as it was told to be.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { height: this.classList.contains('tl-sheet') ? parseFloat((this as HTMLElement).style.height) || 0 : 0 } as DOMRect
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    watchers.clear()
+  })
+
+  const sheetHeight = () => document.querySelector<HTMLElement>('.tl-sheet')!.style.height
+  const openHamlet = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(search(user), 'leeds{Enter}')
+    expect(sheetHeight()).toBe('clamp(240px, 33.3vh, 400px)')
+    await user.click(screen.getByRole('button', { name: /Hamlet/ }))
+  }
+
+  it('grows to show the event down to its buttons, above the search bar', async () => {
+    const { user } = setup()
+    await openHamlet(user)
+    // The grip (28), the event down to its buttons (339), a little room (8) and the search bar (72).
+    expect(sheetHeight()).toBe('447px')
+  })
+
+  it('moves the globe up with it, and back when the list returns', async () => {
+    const { user } = setup()
+    await openHamlet(user)
+    expect(globe.props.ty).toBe(0.26)
+    await user.click(screen.getByRole('button', { name: /^Back$|Leeds/ }))
+    expect(globe.props.ty).toBe(0.32)
+    expect(sheetHeight()).toBe('clamp(240px, 33.3vh, 400px)')
+  })
+
+  it('follows the text as it wraps, for instance on a narrower screen', async () => {
+    const { user } = setup()
+    await openHamlet(user)
+    leadH = 292
+    act(() => watchers.forEach((notify) => notify()))
+    expect(sheetHeight()).toBe('400px')
+  })
+
+  it('stops short of the whole screen, so the event stays in view above it', async () => {
+    screenH = 600
+    const { user } = setup()
+    await openHamlet(user)
+    expect(sheetHeight()).toBe('390px')
+  })
+
+  it('stays within what the on-screen keyboard leaves', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0 })
+    vi.stubGlobal('visualViewport', viewport)
+    const { user } = setup()
+    await openHamlet(user)
+    viewport.height = window.innerHeight - 260
+    act(() => viewport.dispatchEvent(new Event('resize')))
+    // 65% of the 844 - 260 px that are left.
+    expect(sheetHeight()).toBe('380px')
+  })
+
+  it('is never shorter than the list was', async () => {
+    leadH = 100
+    const { user } = setup()
+    await openHamlet(user)
+    expect(sheetHeight()).toBe('281px')
+  })
+
+  it('leaves a height the person dragged it to alone', async () => {
+    const { user } = setup()
+    await openHamlet(user)
+    act(() => {
+      const grip = screen.getByRole('button', { name: /Drag to resize/ })
+      grip.focus()
+    })
+    await user.keyboard('{ArrowUp}')
+    expect(sheetHeight()).toBe('495px')
+  })
+})
+
 describe('a shared link', () => {
   const open = (query: string) => window.history.pushState(null, '', '/' + query)
 
@@ -614,7 +722,7 @@ describe('a shared link', () => {
     setup()
     expect(globe.props.selected).toBe(4)
     expect(screen.getByRole('heading', { level: 2, name: 'Cheese fair' })).toBeInTheDocument()
-    expect(globe.flyTo).toHaveBeenCalledWith(cheese.lon, cheese.lat, 90, 0.32)
+    expect(globe.flyTo).toHaveBeenCalledWith(cheese.lon, cheese.lat, 90, 0.26)
     expect(window.location.search + window.location.hash).toBe('?utm=x#top')
   })
 

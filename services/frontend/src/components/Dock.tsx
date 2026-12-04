@@ -1,5 +1,5 @@
-import { useEffect, useRef, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
-import type { Chip, CountryChip, ListModel } from '../lib/sheet'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
+import { eventSheetHeight, type Chip, type CountryChip, type ListModel } from '../lib/sheet'
 import type { Suggestion } from '../lib/search'
 import { ChipRow, SubChip, TopicChip } from './ChipRow'
 import { BackSmall, Close, Glyph, Search } from './icons'
@@ -41,6 +41,9 @@ interface Props {
 }
 
 const MIN_OPEN = 170
+/** Height of the grip row, and the room kept under an event's buttons. */
+const GRIP_H = 28
+const BELOW_BUTTONS = 8
 
 /** The bottom sheet: search, then suggestions, the world's busiest countries, a place's events, or one event. */
 export function Dock({ ref, ...p }: Props) {
@@ -49,12 +52,19 @@ export function Dock({ ref, ...p }: Props) {
   const barPx = p.barPx !== null && !hasSug ? p.barPx : null
   const halfOn = (p.half || p.barPx !== null) && !hasSug
   const listOn = halfOn && !detailOn
-  const height = barPx !== null ? barPx + 'px' : halfOn ? 'clamp(240px,33.3vh,400px)' : 'auto'
   const worldOn = !hasSug && p.worldChips !== null
 
   const sheet = useRef<HTMLDivElement>(null)
   const searchRow = useRef<HTMLDivElement>(null)
   const grip = useSheetDrag(p, sheet, searchRow)
+  const eventNeed = useEventNeed(sheet, searchRow, detailOn)
+  // Dragging sets the height; otherwise an open event gets enough to show its buttons, and the list a third of the screen.
+  const height =
+    barPx !== null
+      ? barPx + 'px'
+      : halfOn
+        ? eventNeed !== null && detailOn ? eventSheetHeight(eventNeed, p.viewportH - p.keyboard) + 'px' : 'clamp(240px,33.3vh,400px)'
+        : 'auto'
 
   return (
     <div className="tl-dock" ref={ref} style={{ bottom: p.keyboard }}>
@@ -192,6 +202,23 @@ export function Dock({ ref, ...p }: Props) {
   )
 }
 
+/** What the sheet needs to show the open event down to its buttons above the search bar; null with no event or no layout. */
+function useEventNeed(sheet: { current: HTMLDivElement | null }, searchRow: { current: HTMLDivElement | null }, on: boolean) {
+  const [need, setNeed] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const lead = on ? sheet.current?.querySelector<HTMLElement>('.tl-lead') : null
+    if (!lead) return
+    // The text wraps differently with the screen's width and once the fonts load, so follow the lead's own size.
+    const measure = () => setNeed(lead.offsetHeight > 0 ? GRIP_H + lead.offsetHeight + BELOW_BUTTONS + (searchRow.current?.offsetHeight || 76) : null)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(lead)
+    return () => ro.disconnect()
+  }, [on, sheet, searchRow])
+  return on ? need : null
+}
+
 /**
  * Resizing the sheet: drag the header (a quick flick keeps going), tap the grip to expand or collapse, or use the
  * arrow keys on it.
@@ -206,7 +233,7 @@ function useSheetDrag(p: Omit<Props, 'ref'>, sheet: { current: HTMLDivElement | 
   useEffect(() => () => cancelAnimationFrame(fling.current), [])
 
   const bounds = () => {
-    const minH = 28 + (searchRow.current?.offsetHeight || 76)
+    const minH = GRIP_H + (searchRow.current?.offsetHeight || 76)
     const maxH = Math.max(220, latest.current.viewportH - 90)
     return { minH, maxH }
   }

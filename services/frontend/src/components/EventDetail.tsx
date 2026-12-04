@@ -26,43 +26,46 @@ interface Props {
 export function EventDetail({ detail, dates, backLabel, onBack, onClose, onAddToCalendar, onShare, onPerformanceCalendar, onPerformanceShare, onShowMore }: Props) {
   return (
     <div className="tl-detail tl-fade">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -6 }}>
-        <button type="button" className="tl-back" onClick={onBack}>
-          <Back />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{backLabel}</span>
-        </button>
-        <button type="button" className="tl-x" aria-label="Close panel" onClick={onClose} style={{ marginRight: -8 }}>
-          <Close />
-        </button>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span className="tl-cat">
-          <i style={{ background: detail.color }}>
-            <Glyph d={detail.glyph} size={13} />
-          </i>
-          {detail.category}
-        </span>
-        {detail.fresh && <span className="tl-new">New</span>}
-      </div>
-      <h2>{detail.title}</h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 14 }}>
-        <span>{detail.when}</span>
-        <span style={{ color: '#9FB0BF' }}>{detail.place}</span>
-      </div>
-      <p>{detail.description}</p>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="tl-act" onClick={onAddToCalendar}>
-          <Calendar />
-          Add to calendar
-        </button>
-        <button type="button" className="tl-act-quiet" onClick={onShare}>
-          <Share />
-          Share
-        </button>
-        <a className="tl-act-quiet" href={detail.mapsUrl} target="_blank" rel="noopener noreferrer">
-          <Pin />
-          Open in maps
-        </a>
+      {/* The part the sheet is sized to show: everything down to the buttons. */}
+      <div className="tl-lead">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -6 }}>
+          <button type="button" className="tl-back" onClick={onBack}>
+            <Back />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{backLabel}</span>
+          </button>
+          <button type="button" className="tl-x" aria-label="Close panel" onClick={onClose} style={{ marginRight: -8 }}>
+            <Close />
+          </button>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span className="tl-cat">
+            <i style={{ background: detail.color }}>
+              <Glyph d={detail.glyph} size={13} />
+            </i>
+            {detail.category}
+          </span>
+          {detail.fresh && <span className="tl-new">New</span>}
+        </div>
+        <h2>{detail.title}</h2>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 14 }}>
+          <span>{detail.when}</span>
+          <span style={{ color: '#9FB0BF' }}>{detail.place}</span>
+        </div>
+        <p>{detail.description}</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="tl-act" onClick={onAddToCalendar}>
+            <Calendar />
+            Add to calendar
+          </button>
+          <button type="button" className="tl-act-quiet" onClick={onShare}>
+            <Share />
+            Share
+          </button>
+          <a className="tl-act-quiet" href={detail.mapsUrl} target="_blank" rel="noopener noreferrer">
+            <Pin />
+            Open in maps
+          </a>
+        </div>
       </div>
       {dates.head && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 4, borderTop: '1px solid #22303C' }}>
