@@ -52,6 +52,10 @@ export function About({ version, githubRepo, onClose }: Props) {
             <a href="https://www.maxar.com/" target="_blank" rel="noopener noreferrer">Maxar</a>, and other data providers.
           </span>
           <span className="tl-fine">
+            Town names and populations from <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>,{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
+          </span>
+          <span className="tl-fine">
             Event listings are a fixed sample from <a href="https://www.datathistle.com/" target="_blank" rel="noopener noreferrer">Data Thistle</a>;
             each event links to its source.
           </span>

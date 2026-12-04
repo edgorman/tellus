@@ -7,6 +7,8 @@ import { km, visibleIds, type LatLon, type Viewport } from './geo'
 export type City = [string, string, number, number]
 /** [name, lat, lon, zoom that frames the country]. */
 export type Country = [string, number, number, number]
+/** [name, lat, lon, population in thousands, 1 if a ranked city already labels it]; biggest first. */
+export type Town = [string, number, number, number, 1?]
 
 export const CITIES = citiesData as City[]
 export const COUNTRIES = countriesData as Country[]
@@ -16,6 +18,8 @@ export interface World {
   /** Event indexes by spot (events at the same coordinates): a spot's events share one marker. */
   spots: Map<string, number[]>
   cities: City[]
+  /** Places of about 5,000 people or more. They arrive after the globe is up, so this is empty until then. */
+  towns: Town[]
   countries: Country[]
   cityN: string[]
   ctyN: string[]
@@ -30,12 +34,67 @@ export function buildWorld(rows: RawRow[], asOf: Date, cities: City[] = CITIES, 
     events,
     spots: groupBySpot(events),
     cities,
+    towns: [],
     countries,
     cityN: cities.map((c) => norm(c[0])),
     ctyN: countries.map((c) => norm(c[0])),
     months,
   }
 }
+
+export const withTowns = (w: World, towns: Town[]): World => ({ ...w, towns })
+
+/** A place a view is about: how far it is from the centre, and how far out its streets run. */
+interface Near {
+  name: string
+  d: number
+  r: number
+}
+
+/** Rough radius in km of a place of this many thousand people: a town packs about 4,000 people into each square km. */
+const townRadius = (popK: number): number => Math.sqrt(popK / 12.566)
+/** The radius of the biggest town in the file, in km, rounded up. */
+const MAX_TOWN_RADIUS = 50
+
+/**
+ * The place a view of half-width V km, centred here, is about. Once the towns have loaded: the biggest one whose streets
+ * reach the centre, else the biggest in the middle of the view, else the nearest within a few views. Until then, the
+ * nearest ranked city.
+ */
+export function placeNear(w: World, lat: number, lon: number, V: number): Near | null {
+  const here = { lat, lon }
+  const core = 0.25 * Math.min(V, 300)
+  const reach = Math.min(300, Math.max(60, 3 * V))
+  if (!w.towns.length) {
+    const i = nearestCity(w, lat, lon, 300)
+    return i < 0 ? null : { name: w.cities[i][0], d: km(here, { lat: w.cities[i][2], lon: w.cities[i][3] }), r: 0 }
+  }
+  let inside: Near | null = null
+  let central: Near | null = null
+  let nearest: Near | null = null
+  let nd = reach
+  for (const t of w.towns) {
+    // A town further north or south than any that could count cannot count.
+    if (Math.abs(t[1] - lat) * 111.2 >= Math.max(nd, core, MAX_TOWN_RADIUS)) continue
+    const d = km(here, { lat: t[1], lon: t[2] })
+    const r = townRadius(t[3])
+    // The towns are biggest first, so the first of each kind is the biggest.
+    if (!inside && d <= r) inside = { name: t[0], d, r }
+    if (!central && d <= core) central = { name: t[0], d, r }
+    if (d < nd) {
+      nd = d
+      nearest = { name: t[0], d, r }
+    }
+  }
+  return inside ?? central ?? nearest
+}
+
+/**
+ * "Southampton" once it fills the view, "Around Southampton" with it in view, "Near Southampton" when it is just out of
+ * view. A ranked city has no size (r is 0) and is always "Around", as before the towns.
+ */
+const placeTitle = (p: Near, V: number): string =>
+  p.d <= p.r && V <= p.r ? p.name : (p.r === 0 || p.d <= V ? 'Around ' : 'Near ') + p.name
 
 /** Where a breadcrumb or a chip sends the globe. */
 export interface Parent {
@@ -204,17 +263,18 @@ export function contextFor(w: World, lat: number, lon: number, z: number, vp: Vi
     cand.sort((a, b) => a.d - b.d)
     return cand.length >= 2 ? ([cand[0].k, cand[1].k].sort((a, b) => C[a][2] - C[b][2]) as [number, number]) : null
   }
-  const cityAt = () => nearestCity(w, lat, lon, 300)
+  let place: Near | null | undefined
+  const placeAt = () => (place === undefined ? (place = placeNear(w, lat, lon, V)) : place)
   const sub = subFor(lat, lon)
   let lv: number
   const r = Cs ? V / Cs : 99
   if (V >= 2400) lv = 1
-  else if (!near) lv = V > 1300 ? 2 : cityAt() >= 0 ? 6 : 2
+  else if (!near) lv = V > 1300 ? 2 : placeAt() ? 6 : 2
   else if (V > Math.min(1.9 * Cs, 1300)) lv = Cs > 1300 ? 4 : 2
   else if (r > 1.3 && grp(V)) lv = 3
   else if (r > 0.8) lv = 4
   else if (r > 0.3 && V > 260) lv = 5
-  else lv = cityAt() >= 0 ? 6 : 5
+  else lv = placeAt() ? 6 : 5
   if (lv === 2 && sub.far) lv = 1
   if (lv === 1) return regionFor(w, lat, lon)
 
@@ -262,7 +322,7 @@ export function contextFor(w: World, lat: number, lon: number, z: number, vp: Vi
     const cf = focusFor(w, 'country', bi)
     return { ...cf, parent: parentOf(4, cf.title) }
   }
-  const title = lv === 2 ? sub.title : lv === 3 ? grpTitle(grp(V)!) : lv === 5 ? partName() : 'Around ' + w.cities[cityAt()][0]
+  const title = lv === 2 ? sub.title : lv === 3 ? grpTitle(grp(V)!) : lv === 5 ? partName() : placeTitle(placeAt()!, V)
   return {
     id: 'view', kind: 'view', live: true, title,
     ids: visibleIds(w.events, { lon, lat, zoom: z }, vp),

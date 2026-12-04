@@ -4,6 +4,7 @@ import GlobeApp from './GlobeApp'
 import type { DatesFile } from './lib/detail'
 import { spotKey } from './lib/events'
 import { DATES, world as makeWorld } from './lib/fixtures'
+import { withTowns } from './lib/places'
 import type { GlobeProps } from './components/Globe'
 
 // The real map needs WebGL, so the app is tested against a stand-in that records what it was given and what it was asked to do.
@@ -160,6 +161,16 @@ describe('the place the view is about', () => {
     // The way up flies out and returns to following the globe.
     await user.click(screen.getByRole('button', { name: /^Zoom out to (?!the whole world)/ }))
     expect(globe.flyTo).toHaveBeenCalled()
+  })
+
+  it('is named after the town in view, and is the town itself once it fills the screen', async () => {
+    const world = withTowns(makeWorld(), [['Southampton', 50.904, -1.404, 270], ['Totton', 50.919, -1.49, 34]])
+    render(<GlobeApp world={world} config={config} loadDates={noDates} />)
+    expect(globe.props.towns).toBe(world.towns)
+    await act(async () => globe.props.onSettle({ lon: -1.45, lat: 50.92, zoom: 400 }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Around Southampton' })).toBeInTheDocument()
+    await act(async () => globe.props.onSettle({ lon: -1.404, lat: 50.904, zoom: 3000 }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Southampton' })).toBeInTheDocument()
   })
 
   it('goes back to the world view when zoomed right out', async () => {

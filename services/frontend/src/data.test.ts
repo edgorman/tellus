@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs'
 import { GROUPS } from './lib/categories'
 import type { DatesFile } from './lib/detail'
 import { buildMonths, parseEvents, type RawRow } from './lib/events'
+import type { Town } from './lib/places'
 
 // The fixed data set is a file in the repository, so these check the file rather than the code.
 
 const read = <T>(name: string) => JSON.parse(readFileSync(new URL('../public/data/' + name, import.meta.url), 'utf8')) as T
 const { asOf, rows } = read<{ asOf: string; rows: RawRow[] }>('events.json')
 const dates = read<DatesFile>('dates.json')
+const towns = read<Town[]>('towns.json')
 
 describe('public/data/events.json', () => {
   it('says when it was collected', () => {
@@ -56,5 +58,33 @@ describe('public/data/dates.json', () => {
         expect(typeof r[3]).toBe('number')
       }
     }
+  })
+})
+
+describe('public/data/towns.json', () => {
+  it('has rows of name, position and population in thousands, biggest first', () => {
+    expect(towns.length).toBeGreaterThan(50000)
+    towns.forEach((t, i) => {
+      expect(t[0]).not.toBe('')
+      expect(t[1]).toBeGreaterThanOrEqual(-90)
+      expect(t[1]).toBeLessThanOrEqual(90)
+      expect(t[2]).toBeGreaterThanOrEqual(-180)
+      expect(t[2]).toBeLessThanOrEqual(180)
+      expect(t[3]).toBeGreaterThanOrEqual(5)
+      if (i > 0) expect(t[3]).toBeLessThanOrEqual(towns[i - 1][3])
+      expect(t[4] === undefined || t[4] === 1).toBe(true)
+    })
+  })
+
+  it('has no town bigger than the radius the place naming looks for', () => {
+    expect(Math.sqrt(towns[0][3] / 12.566)).toBeLessThanOrEqual(50)
+  })
+
+  it('has the towns the ranked cities lack, and marks the cities it repeats', () => {
+    const named = (name: string) => towns.filter((t) => t[0] === name && Math.abs(t[1] - 51) < 3 && Math.abs(t[2] + 1) < 3)
+    expect(named('Southampton')).toEqual([['Southampton', 50.904, -1.404, expect.any(Number)]])
+    // Leeds is one of the ranked cities, so its label comes from there.
+    expect(named('Eastleigh')).toHaveLength(1)
+    expect(towns.find((t) => t[0] === 'Leeds' && t[1] > 53 && t[1] < 54)![4]).toBe(1)
   })
 })

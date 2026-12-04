@@ -115,7 +115,7 @@ const w = makeWorld()
 
 function props(over: Partial<GlobeProps> = {}): GlobeProps {
   return {
-    token: 'pk.test', events: w.events, cities: w.cities, shown: w.events.map((_, i) => ({ i, lit: true })), selected: null, me: null,
+    token: 'pk.test', events: w.events, cities: w.cities, towns: w.towns, shown: w.events.map((_, i) => ({ i, lit: true })), selected: null, me: null,
     ty: 0.4, spin: false, onSettle: vi.fn(), onEvent: vi.fn(), onSpot: vi.fn(), onTap: vi.fn(), onError: vi.fn(), ...over,
   }
 }
@@ -150,7 +150,7 @@ describe('creating the map', () => {
 
   it('adds the event, city and location layers once the style is there, and an atmosphere', async () => {
     const { map } = await mount()
-    expect([...map.sources.keys()].sort()).toEqual(['cities', 'events', 'me', 'selected'])
+    expect([...map.sources.keys()].sort()).toEqual(['cities', 'events', 'me', 'selected', 'towns'])
     // A cluster counts events, not the markers in it.
     expect(map.sources.get('events')?.spec).toMatchObject({ type: 'geojson', cluster: true, clusterProperties: { lit: ['max', ['get', 'lit']], n: ['+', ['get', 'n']] } })
     const ids = map.layers.map((l) => l.id)
@@ -160,6 +160,23 @@ describe('creating the map', () => {
     const tiers = map.layers.filter((l) => String(l.id).startsWith('cities-')).map((l) => l.minzoom as number)
     expect(tiers).toEqual([...tiers].sort((a, b) => a - b))
     expect(tiers[0]).toBeCloseTo(zoomToMapbox(2.5, SIDE), 9)
+  })
+
+  it('labels towns in tiers beneath the cities, the biggest placed first', async () => {
+    const { map } = await mount()
+    const ids = map.layers.map((l) => l.id as string)
+    const towns = map.layers.filter((l) => String(l.id).startsWith('towns-'))
+    expect(towns.map((l) => l.id)).toEqual(['towns-3', 'towns-2', 'towns-1', 'towns-0'])
+    // Mapbox places labels from the top layer down: the smallest towns lowest, then the cities.
+    expect(Math.max(...towns.map((l) => ids.indexOf(l.id as string)))).toBeLessThan(ids.indexOf('cities-0'))
+    const zooms = towns.map((l) => l.minzoom as number)
+    expect(zooms).toEqual([...zooms].sort((a, b) => b - a))
+    expect(zooms.at(-1)).toBeCloseTo(zoomToMapbox(30, SIDE), 9)
+    expect(towns.every((l) => l.source === 'towns')).toBe(true)
+    // Each town belongs to exactly one tier.
+    expect(towns.find((l) => l.id === 'towns-0')!.filter).toEqual(['>=', ['get', 'pop'], 150])
+    expect(towns.find((l) => l.id === 'towns-1')!.filter).toEqual(['all', ['>=', ['get', 'pop'], 40], ['<', ['get', 'pop'], 150]])
+    expect(towns.find((l) => l.id === 'towns-3')!.filter).toEqual(['all', ['>=', ['get', 'pop'], 0], ['<', ['get', 'pop'], 12]])
   })
 
   it('draws the events at one spot as a count marker like a cluster, and single events as pins', async () => {
@@ -227,6 +244,15 @@ describe('keeping the map in step', () => {
     expect(events).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ properties: { i: 2, img: 'pin-film', lit: 0.3, k: 2, n: 1 } })] }))
     expect(map.sources.get('selected')!.setData).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ properties: { img: 'sel-food' } })] }))
     expect(map.sources.get('me')!.setData).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ geometry: { type: 'Point', coordinates: [2, 1] } })] }))
+  })
+
+  it('sends the towns to their source once they arrive', async () => {
+    const { map, p, rerender, ref } = await mount()
+    const towns = map.sources.get('towns')!
+    expect(towns.spec).toMatchObject({ type: 'geojson', data: { features: [] } })
+    rerender(<Globe ref={ref} {...p} towns={[['Southampton', 50.904, -1.404, 270], ['Leeds', 53.796, -1.548, 536, 1]]} />)
+    // Leeds is already labelled as a city.
+    expect(towns.setData).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ properties: { name: 'Southampton', pop: 270 } })] }))
   })
 
   it('sends the events at one spot as one point with their count, and keeps a selected one in it', async () => {

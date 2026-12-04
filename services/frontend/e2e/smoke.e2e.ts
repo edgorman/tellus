@@ -18,11 +18,14 @@ test('a link to an event that is no longer there says so, and the address goes b
   await expect(page.getByRole('textbox', { name: 'Search a place or ask about events' })).toBeVisible()
 })
 
-test('the events and dates files are served', async ({ request }) => {
+test('the events, dates and towns files are served', async ({ request }) => {
   const events = await request.get('/data/events.json')
   expect(events.ok()).toBe(true)
   expect(((await events.json()) as { rows: unknown[] }).rows.length).toBeGreaterThan(100)
   expect((await request.get('/data/dates.json')).ok()).toBe(true)
+  const towns = await request.get('/data/towns.json')
+  expect(towns.ok()).toBe(true)
+  expect(((await towns.json()) as unknown[]).length).toBeGreaterThan(50000)
 })
 
 test('/robots.txt and /sitemap.xml answer', async ({ page, request }) => {

@@ -1,6 +1,6 @@
 import { world as makeWorld } from './fixtures'
 import { spotKey } from './events'
-import { contextFor, focusFor, nearestCity, parentFor, regionFor, spotFocus, CITIES, COUNTRIES, type World } from './places'
+import { contextFor, focusFor, nearestCity, parentFor, placeNear, regionFor, spotFocus, withTowns, CITIES, COUNTRIES, type Town, type World } from './places'
 
 const vp = { W: 390, H: 844, ty: 0.4 }
 let w: World
@@ -101,6 +101,58 @@ describe('contextFor: what the view is about at each zoom', () => {
     const around = contextFor(w, 51.5, -0.12, 400, vp)
     expect(around.ids).toEqual(expect.arrayContaining([2, 3]))
     expect(around.parent).toMatchObject({ title: expect.any(String), zoom: expect.any(Number) })
+  })
+})
+
+// [name, lat, lon, population in thousands]; the fixture's only UK cities are far off, so these are all that is near.
+const TOWNS: Town[] = [
+  ['Southampton', 50.904, -1.404, 270],
+  ['Winchester', 51.063, -1.308, 45],
+  ['Eastleigh', 50.967, -1.35, 54],
+  ['Totton', 50.919, -1.49, 34],
+  ['Netley', 50.875, -1.355, 6],
+]
+
+describe('naming a view after the towns near it', () => {
+  it('before the towns have loaded, is "Around" the nearest ranked city, which can be far off', () => {
+    expect(placeNear(w, 50.904, -1.404, 19)).toMatchObject({ name: 'London', r: 0 })
+    expect(contextFor(w, 50.904, -1.404, 400, vp).title).toBe('Around London')
+  })
+
+  it('is the town you are in, even with a smaller one nearer', () => {
+    const t = withTowns(w, TOWNS)
+    // Netley is nearer, but this is inside Southampton, which runs about 4.6 km out from its centre.
+    expect(contextFor(t, 50.9, -1.36, 400, vp)).toMatchObject({ kind: 'view', live: true, title: 'Around Southampton' })
+    // Totton is a town of its own: Southampton does not reach this far.
+    expect(contextFor(t, 50.919, -1.49, 400, vp).title).toBe('Around Totton')
+  })
+
+  it('between towns, is the biggest in the middle of a wide view, and the nearest in a tight one', () => {
+    const t = withTowns(w, TOWNS)
+    expect(contextFor(t, 51, -1.45, 100, vp).title).toBe('Around Southampton')
+    expect(contextFor(t, 51, -1.45, 400, vp).title).toBe('Around Eastleigh')
+  })
+
+  it('is the town itself once it fills the view', () => {
+    const t = withTowns(w, TOWNS)
+    expect(contextFor(t, 50.904, -1.404, 3000, vp).title).toBe('Southampton')
+    // Southampton is about 4.6 km across from its centre: a view wider than that is around it.
+    expect(contextFor(t, 50.904, -1.404, 1000, vp).title).toBe('Around Southampton')
+    // Past its edge, with it out of view, a tight view is near it.
+    expect(contextFor(withTowns(w, TOWNS.slice(0, 1)), 50.904, -1.52, 3000, vp).title).toBe('Near Southampton')
+  })
+
+  it('is near the closest town when none is in view, and not named for one far away', () => {
+    const t = withTowns(w, TOWNS)
+    expect(placeNear(t, 50.9, -2.0, 19)).toMatchObject({ name: 'Totton' })
+    expect(contextFor(t, 50.9, -2.0, 400, vp).title).toBe('Near Totton')
+    expect(placeNear(t, 40, -30, 19)).toBeNull()
+  })
+
+  it('keeps the rest of the ladder: the country, and a way back up', () => {
+    const t = withTowns(w, TOWNS)
+    expect(contextFor(t, 54.3, -2.2, 12, vp)).toMatchObject({ kind: 'country', title: 'United Kingdom' })
+    expect(contextFor(t, 50.95, -1.42, 400, vp).parent).toMatchObject({ title: expect.any(String), zoom: expect.any(Number) })
   })
 })
 
