@@ -1,4 +1,4 @@
-import { clampLat, clampZoom, km, kmPerPixel, mapboxToZoom, visibleIds, wrap, zoomToMapbox } from './geo'
+import { clampLat, clampZoom, fitZoom, km, kmPerPixel, mapboxToZoom, visibleIds, wrap, zoomToMapbox } from './geo'
 
 describe('zoom conversion', () => {
   it('round-trips between the app zoom and Mapbox zoom', () => {
@@ -73,5 +73,29 @@ describe('visibleIds', () => {
   it('leaves out points that would sit under the sheet', () => {
     // Look at a spot well north of London, close up: London is on screen but low down, under the sheet.
     expect(visibleIds(points, { lon: -0.1, lat: 70, zoom: 8 }, vp)).toEqual([])
+  })
+})
+
+describe('fitZoom', () => {
+  const phone = { W: 390, H: 844 }
+
+  it('fits the box across the width of the screen when that is what limits it', () => {
+    // A box wider than tall: 60 km across fills 80% of the width, once Mapbox's stretch away from the equator is allowed for.
+    const z = fitZoom({ lat: 0, dx: 60, dy: 10 }, phone)
+    expect(60 / kmPerPixel(z, 390)).toBeCloseTo(0.8 * 390, 6)
+    const north = fitZoom({ lat: 60, dx: 60, dy: 10 }, phone)
+    expect(60 / (kmPerPixel(north, 390) * Math.cos((60 * Math.PI) / 180))).toBeCloseTo(0.8 * 390, 6)
+    expect(north).toBeLessThan(z)
+  })
+
+  it('fits the box down the part of the screen above the sheet when that is what limits it', () => {
+    const z = fitZoom({ lat: 0, dx: 10, dy: 200 }, phone)
+    expect(200 / kmPerPixel(z, 390)).toBeCloseTo(0.512 * 844, 6)
+  })
+
+  it('zooms out for a bigger box, and has limits', () => {
+    expect(fitZoom({ lat: 50, dx: 500, dy: 500 }, phone)).toBeLessThan(fitZoom({ lat: 50, dx: 50, dy: 50 }, phone))
+    expect(fitZoom({ lat: 50, dx: 0, dy: 0.01 }, phone)).toBe(400)
+    expect(fitZoom({ lat: 0, dx: 1e6, dy: 1e6 }, phone)).toBe(0.8)
   })
 })

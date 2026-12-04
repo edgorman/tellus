@@ -130,9 +130,9 @@ export interface Parent {
   zoom: number
 }
 
-export type FocusKind = 'city' | 'country' | 'region' | 'view' | 'filter' | 'note' | 'spot'
+export type FocusKind = 'city' | 'country' | 'region' | 'view' | 'filter' | 'note' | 'spot' | 'search'
 
-/** What the sheet is about: a place, the events at one spot, the part of the world in view, a topic across the world, or a message. */
+/** What the sheet is about: a place, the events at one spot, the events a search found, the part of the world in view, a topic across the world, or a message. */
 export interface Focus {
   id: string
   kind: FocusKind

@@ -31,8 +31,14 @@ const fake = vi.hoisted(() => {
     addControl = vi.fn()
     addImage = vi.fn()
     setFog = vi.fn()
-    easeTo = vi.fn()
-    flyTo = vi.fn()
+    /** The flight under way. Like Mapbox, easing to somewhere stops it. */
+    flight: Record<string, unknown> | null = null
+    easeTo = vi.fn((_options?: unknown) => {
+      this.flight = null
+    })
+    flyTo = vi.fn((o: Record<string, unknown>) => {
+      this.flight = o
+    })
     setCenter = vi.fn((c: [number, number]) => {
       this.center = { lng: c[0], lat: c[1] }
     })
@@ -386,6 +392,50 @@ describe('moving around', () => {
     // A different position afterwards is a move of its own.
     rerender(<Globe ref={ref} {...p} ty={0.4} />)
     expect(map.easeTo).toHaveBeenCalledTimes(1)
+  })
+
+  describe('when the page is resized', () => {
+    const resizes: Array<() => void> = []
+    const resize = (map: InstanceType<typeof fake.FakeMap>, height: number) => {
+      Object.defineProperty(map.container, 'clientHeight', { value: height, configurable: true })
+      act(() => resizes.forEach((fn) => fn()))
+    }
+    beforeEach(() => {
+      resizes.length = 0
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(fn: () => void) {
+          resizes.push(fn)
+        }
+        observe() {}
+        disconnect() {}
+      })
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    // Picking a search result closes the on-screen keyboard, which resizes the page while the globe is flying to the result.
+    it('carries a flight on to where it was going, with the padding for the new height', async () => {
+      const { map, ref } = await mount()
+      ref.current!.flyTo(-0.72, 51.523, 506, 0.32)
+      map.easeTo.mockClear()
+      resize(map, 923)
+      expect(map.easeTo).not.toHaveBeenCalled()
+      expect(map.flight).toMatchObject({ center: [-0.72, 51.523], zoom: expect.closeTo(zoomToMapbox(506, SIDE), 6) })
+      expect((map.flight as { padding: { bottom: number } }).padding.bottom).toBeCloseTo(923 * (1 - 2 * 0.32), 6)
+    })
+
+    it('moves the globe for the new height when nothing is flying, or once the flight has ended', async () => {
+      const { map, ref } = await mount()
+      map.easeTo.mockClear()
+      resize(map, 700)
+      expect(map.flyTo).not.toHaveBeenCalled()
+      expect(map.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 0, padding: expect.objectContaining({ bottom: expect.closeTo(700 * (1 - 2 * 0.4), 6) }) }))
+      ref.current!.flyTo(-0.72, 51.523, 506, 0.32)
+      act(() => map.emit('moveend'))
+      map.flyTo.mockClear()
+      resize(map, 923)
+      expect(map.flyTo).not.toHaveBeenCalled()
+      expect(map.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ padding: expect.objectContaining({ bottom: expect.closeTo(923 * (1 - 2 * 0.4), 6) }) }))
+    })
   })
 
   it('reports the view in app zoom', async () => {

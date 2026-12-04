@@ -19,6 +19,20 @@ export const ROWS: RawRow[] = [
 
 export const world = () => buildWorld(ROWS, AS_OF)
 
+/** More events, for searching them: one title at two venues, three at one venue, a town that is no ranked city, and one far away. */
+export const SEARCH_ROWS: RawRow[] = [
+  [53.4808, -2.2426, 'theatre', 'Dec 6', 'Saturday Night Comedy', 'Manchester, United Kingdom', 0, { s: 'datathistle', q: 'h', v: 'Frog and Bucket' }],
+  [51.5136, -0.1365, 'theatre', 'Dec 13', 'Saturday Night Comedy', 'London, United Kingdom', 0, { s: 'datathistle', q: 'h', v: 'Soho Comedy Club' }],
+  [51.5136, -0.1365, 'theatre', 'Dec 7', 'Late Show', 'London, United Kingdom', 0, { s: 'datathistle', q: 'h', v: 'Soho Comedy Club' }],
+  [51.5136, -0.1365, 'theatre', 'Dec 9', 'Open Mic', 'London, United Kingdom', 0, { s: 'datathistle', q: 'h', v: 'Soho Comedy Club' }],
+  [51.5946, -0.1096, 'film', 'Dec 4', 'Vue Wood Green · screenings', 'Wood Green, United Kingdom', 0, { s: 'datathistle', q: 'h', v: 'Vue Wood Green', k: 1 }],
+  [51.5953, -0.1085, 'film', 'Dec 5', 'Cineworld Wood Green · screenings', 'Wood Green, United Kingdom', 0, { s: 'datathistle', q: 'h', v: 'Cineworld Wood Green', k: 1 }],
+  [-33.8688, 151.2093, 'music', 'Dec 12', 'Open Mic', 'Sydney, Australia', 0, { s: 'datathistle', q: 'h', v: 'The Basement' }],
+]
+
+/** The fixture world with those events after the others: indexes 6 to 12. */
+export const searchWorld = () => buildWorld([...ROWS, ...SEARCH_ROWS], AS_OF)
+
 /** Performances for the events above that have a list: [ISO date, venue or film, times, minutes, link]. */
 export const DATES: DatesFile = {
   '0': [

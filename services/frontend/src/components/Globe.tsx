@@ -75,6 +75,8 @@ export default function Globe(props: GlobeProps) {
   // The last flight asked for before the style had loaded, which the map can't start yet: a shared link asks on arrival.
   const pendingFlight = useRef<Parameters<GlobeHandle['flyTo']> | null>(null)
   const styleLoaded = useRef(false)
+  // The flight under way, until the map stops moving for any reason. A resize carries it on rather than cutting it short.
+  const flight = useRef<Parameters<GlobeHandle['flyTo']> | null>(null)
 
   const side = () => Math.min(box.current?.clientWidth || 390, box.current?.clientHeight || 844)
 
@@ -92,6 +94,8 @@ export default function Globe(props: GlobeProps) {
     const duration = Math.min(3400, 650 + 240 * Math.abs(Math.log2(z / cur)) + Math.min(900, 8 * Math.abs(wrap(lon - c.lng)) + 8 * Math.abs(lat - c.lat)))
     appliedTy.current = to
     map.flyTo({ center: [lon, Math.max(-80, Math.min(80, lat))], zoom: zoomToMapbox(z, S), duration, padding: paddingFor(map, to), essential: false })
+    // After the call: starting a flight stops the one before it, which ends that one.
+    flight.current = [lon, lat, zoom, to]
   }
 
   useImperativeHandle(ref, () => ({
@@ -182,6 +186,9 @@ export default function Globe(props: GlobeProps) {
         })
 
         map.on('move', scheduleSettle)
+        map.on('moveend', () => {
+          flight.current = null
+        })
         map.on('mousedown', touched)
         map.on('touchstart', touched)
         map.on('wheel', touched)
@@ -240,7 +247,12 @@ export default function Globe(props: GlobeProps) {
 
         if (typeof ResizeObserver !== 'undefined') {
           ro = new ResizeObserver(() => {
-            if (loaded) applyPadding(map, latest.current.ty, 0)
+            if (!loaded) return
+            // Setting the padding stops a flight under way, and the keyboard closing as a search result is picked resizes
+            // the page mid-flight: carry the flight on, with the padding for the new height.
+            const f = flight.current
+            if (f) flyTo(...f)
+            else applyPadding(map, latest.current.ty, 0)
           })
           ro.observe(el)
         }

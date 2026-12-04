@@ -12,11 +12,12 @@ import {
 } from './lib/detail'
 import { downloadFile, locate, shareOrCopy } from './lib/browser'
 import type { ShownEvent } from './lib/features'
-import { kmPerPixel, type LatLon, type View } from './lib/geo'
+import { fitZoom, kmPerPixel, type LatLon, type View } from './lib/geo'
 import { keyboardHeight } from './lib/keyboard'
 import { eventUrl, linkedEventId, withoutEvent } from './lib/link'
 import { contextFor, focusFor, nearestCity, parentFor, spotFocus, townZoom, type Focus, type World } from './lib/places'
 import type { RuntimeConfig } from './lib/config'
+import type { EventResult } from './lib/eventSearch'
 import { interpretQuery, suggest, type Suggestion } from './lib/search'
 import { countryChips, listModel, type Chip } from './lib/sheet'
 import './globe.css'
@@ -276,6 +277,19 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
     patch({ focus: null, half: true, sel: null, filter: null, sub: null, q: '' })
     fly(t[2], t[1], townZoom(t[3]), true, false)
   }
+  // Events found by title, venue or place: one opens like a tap on its pin, those at one spot like a tap on their marker, and
+  // the rest are listed, framed if they fit in one view and otherwise seen from further out. A topic filter doesn't carry over.
+  function showFound(r: EventResult) {
+    patch({ q: '', filter: null, sub: null })
+    if (r.type === 'event') selectEvent(r.i)
+    else if (r.type === 'spot') selectSpot(r.key)
+    else if (r.extent) setFocus({ ...r.focus, lon: r.extent.lon, lat: r.extent.lat, zoom: fitZoom(r.extent, { W, H }) })
+    else {
+      setFocus(r.focus)
+      const v = here()
+      fly(v.lon, v.lat, Math.min(v.zoom, 1.4), true, false)
+    }
+  }
   function runQuery(text: string) {
     const r = interpretQuery(world, text)
     if (!r) return
@@ -298,6 +312,11 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
       case 'note':
         setFocus(r.focus)
         break
+      case 'event':
+      case 'spot':
+      case 'events':
+        showFound(r)
+        break
       case 'zoom':
         fly(v.lon, v.lat, r.to === 'street' ? 12000 : r.to === 'out' ? 1 : Math.min(20000, v.zoom * 6))
         break
@@ -306,6 +325,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
   function pickSuggestion(s: Suggestion) {
     if (s.run.type === 'query') runQuery(s.run.text)
     else if (s.run.type === 'town') goToTown(s.run.i)
+    else if (s.run.type === 'result') showFound(s.run.result)
     else setFocus(focusFor(world, s.run.type, s.run.i))
   }
   async function zoomToMe() {
@@ -450,7 +470,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
       <Dock
         ref={dock}
         query={st.q}
-        placeholder={pf ? 'Search another place…' : 'Search a country or city…'}
+        placeholder={pf ? 'Search another place or event…' : 'Search a place or event…'}
         onQuery={(q) => patch({ q })}
         onSubmit={() => runQuery(st.q)}
         suggestions={suggestions}

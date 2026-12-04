@@ -49,6 +49,23 @@ export function kmPerPixel(zoom: number, side: number): number {
   return 6371 / (side * GLOBE_FRACTION * zoom)
 }
 
+/** As close as a list of events flies, though they be all in one street. */
+const CLOSEST_FIT = 400
+/** The share of the screen's width, and of the height above the sheet, that a box fills when it is framed. */
+const FIT_WIDTH = 0.8
+const FIT_HEIGHT = 0.512
+
+/**
+ * The app zoom at which a box `dx` by `dy` km across, at this latitude, fills most of the screen above the sheet. Mapbox's
+ * map is Mercator at these zooms, which stretches distances by 1/cos(latitude), so at 53 degrees north the same
+ * zoom shows less ground.
+ */
+export function fitZoom(box: { lat: number; dx: number; dy: number }, vp: { W: number; H: number }): number {
+  const side = Math.min(vp.W, vp.H)
+  const kmPerPx = Math.max(box.dx / (FIT_WIDTH * vp.W), box.dy / (FIT_HEIGHT * vp.H)) / Math.cos(box.lat * RAD)
+  return Math.max(MIN_ZOOM, Math.min(CLOSEST_FIT, 6371 / (side * GLOBE_FRACTION * kmPerPx)))
+}
+
 export interface Viewport {
   W: number
   H: number
