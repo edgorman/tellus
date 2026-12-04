@@ -1,7 +1,7 @@
 import { world as makeWorld } from './fixtures'
 import { spotKey } from './events'
 import { focusFor, spotFocus, type Focus, type World } from './places'
-import { byDate, countryChips, listModel, type EventRow } from './sheet'
+import { byDate, countryChips, eventSheetHeight, listModel, type EventRow } from './sheet'
 
 let w: World
 beforeEach(() => {
@@ -115,5 +115,26 @@ describe('countryChips', () => {
 
   it('falls back to the whole year for a month with nothing anywhere', () => {
     expect(countryChips(w, 7)[0]).toMatchObject({ name: 'United Kingdom', n: 4 })
+  })
+})
+
+describe('eventSheetHeight', () => {
+  it('is what the event needs when that fits', () => {
+    expect(eventSheetHeight(447, 844)).toBe(447)
+  })
+
+  it('is never shorter than the list, which is a third of the screen between 240 and 400 px', () => {
+    expect(eventSheetHeight(100, 844)).toBe(281)
+    expect(eventSheetHeight(100, 600)).toBe(240)
+    expect(eventSheetHeight(100, 1500)).toBe(400)
+  })
+
+  it('stops at 65% of the screen, where the rest of the event scrolls', () => {
+    expect(eventSheetHeight(900, 844)).toBe(549)
+    expect(eventSheetHeight(447, 600)).toBe(390)
+  })
+
+  it('keeps the list height on a screen too short for both', () => {
+    expect(eventSheetHeight(447, 300)).toBe(240)
   })
 })

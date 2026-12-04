@@ -53,6 +53,19 @@ const MAX_ROWS = 100
 
 const GLYPH_ALL = 'M5 12h14M12 5v14'
 
+/** The most of the screen an open event's sheet may take, so the event's pin still shows above it. */
+const EVENT_SHEET_MAX = 0.65
+
+/**
+ * Height of the sheet with an event open: `need` is what it takes to show the event down to its buttons above the search
+ * bar. It is never shorter than the list's half-sheet, `clamp(240px, 33.3vh, 400px)`, and never past the share of the
+ * screen above, where the rest of the event scrolls.
+ */
+export function eventSheetHeight(need: number, screenH: number): number {
+  const list = Math.min(400, Math.max(240, screenH / 3))
+  return Math.round(Math.max(list, Math.min(need, screenH * EVENT_SHEET_MAX)))
+}
+
 function eventRow(w: World, i: number): EventRow {
   const ev = w.events[i]
   return { type: 'event', i, title: ev.title, sub: ev.place + ' · ' + ev.date, fresh: !!ev.fresh, color: ev.color, glyph: ev.glyph }
