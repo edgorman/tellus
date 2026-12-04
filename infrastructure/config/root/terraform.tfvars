@@ -1,12 +1,14 @@
-gcp_project_id          = "myapp"
+gcp_project_id          = "tellus-events"
 gcp_region              = "europe-west1"
-app_name                = "myapp"
+app_name                = "tellus"
 environments            = ["stag", "prod"]
-github_repository_owner = "your-github-user"
-github_repository_name  = "your-repo"
+github_repository_owner = "edgorman"
+github_repository_name  = "tellus"
 
-cloudflare_account_id = "your-cloudflare-account-id"
+cloudflare_account_id = "3d8161599481144eae472c57c1d976f5"
+cloudflare_zone       = ""
+frontend_hostnames    = {}
 
-site_name = "My App"
+site_name = "tellus"
 
-mapbox_access_token = ""
+mapbox_access_token = "pk.eyJ1IjoiZWRnb3JtYW4iLCJhIjoiY214OTEwZTk0MGZzODJ5c2U4d3AxNXM0eCJ9.OZeFFjTFx-qzLKHULNYz5Q"
