@@ -33,12 +33,8 @@ locals {
   apply_roles = [
     "roles/editor",
     "roles/resourcemanager.projectIamAdmin",
-    "roles/run.admin",
-    "roles/datastore.admin",
     "roles/iam.serviceAccountAdmin",
-    "roles/iam.serviceAccountKeyAdmin",
     "roles/secretmanager.admin",
-    "roles/artifactregistry.admin",
     "roles/storage.admin",
   ]
 }
@@ -119,11 +115,11 @@ locals {
     DEPLOY_SERVICE_ACCOUNT     = google_service_account.github_deploy.email
     RENOVATE_SERVICE_ACCOUNT   = google_service_account.github_renovate.email
     CLOUDFLARE_ACCOUNT_ID      = var.cloudflare_account_id
-    GOOGLE_CLIENT_ID           = var.google_client_id
     GCP_PROJECT_ID             = var.gcp_project_id
     GCP_REGION                 = var.gcp_region
     APP_NAME                   = var.app_name
     SITE_NAME                  = var.site_name
+    MAPBOX_ACCESS_TOKEN        = var.mapbox_access_token
     STAGING_URL                = "https://${local.frontend_hosts["stag"]}"
     PRODUCTION_URL             = "https://${local.frontend_hosts["prod"]}"
   }

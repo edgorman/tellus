@@ -5,14 +5,10 @@ projects:
   globFormat: 'source-path'
   globs:
     - 'services/*/moon.yml'
-    - 'packages/*/moon.yml'
   sources:
     root: '.'
     infra-root: 'infrastructure/root'
-    infra-env: 'infrastructure/env'
     deploy-root: 'infrastructure/config/root'
-    deploy-stag: 'infrastructure/config/stag'
-    deploy-prod: 'infrastructure/config/prod'
 
 vcs:
   client: 'git'

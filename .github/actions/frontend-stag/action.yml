@@ -6,17 +6,11 @@ inputs:
     description: 'Commit SHA whose published bundle to reuse instead of building, when the frontend is unchanged. Falls back to building if that folder is missing. Omit to build.'
     required: false
     default: ''
-  google_client_id:
-    description: 'Google OAuth 2.0 client ID, baked into a bundle that is built. Not a secret.'
-    required: true
   cloudflare_account_id:
     description: 'The Cloudflare account id, the CLOUDFLARE_ACCOUNT_ID repository variable. Not a secret.'
     required: true
   gcp_project_id:
-    description: 'GCP project of the backend, the frontend bucket and the Cloudflare token in Secret Manager'
-    required: true
-  gcp_region:
-    description: 'GCP region of the backend Cloud Run service'
+    description: 'GCP project of the frontend bucket and the Cloudflare token in Secret Manager'
     required: true
   worker_name:
     description: 'Name of the staging Cloudflare Worker to deploy to'
@@ -27,6 +21,10 @@ inputs:
   site_name:
     description: 'Display name of the site, the SITE_NAME repository variable'
     required: true
+  mapbox_access_token:
+    description: 'Mapbox public access token, the MAPBOX_ACCESS_TOKEN repository variable. Not a secret.'
+    required: false
+    default: ''
 
 runs:
   using: "composite"
@@ -36,33 +34,20 @@ runs:
       with:
         secrets: |-
           cloudflare_api_token: projects/${{ inputs.gcp_project_id }}/secrets/cloudflare_api_token/versions/latest
-          invoker_key: projects/${{ inputs.gcp_project_id }}/secrets/worker-invoker-key-stag/versions/latest
-    - id: backend
-      name: Get Backend URL
-      shell: bash
-      run: |
-        URL=$(gcloud run services describe backend-stag \
-          --region=${{ inputs.gcp_region }} \
-          --project=${{ inputs.gcp_project_id }} \
-          --format='value(status.url)')
-        test -n "$URL" || { echo '::error::backend-stag URL not found'; exit 1; }
-        echo "backend_url=$URL" >> "$GITHUB_OUTPUT"
     - id: short
       shell: bash
       run: echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
     - uses: ./.template/.github/actions/frontend-artifact
       with:
         reuse_from: ${{ inputs.reuse_from }}
-        google_client_id: ${{ inputs.google_client_id }}
         gcp_project_id: ${{ inputs.gcp_project_id }}
     - uses: ./.template/.github/actions/frontend-deploy
       with:
         cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
         cloudflare_project_name: ${{ inputs.worker_name }}
         cloudflare_account_id: ${{ inputs.cloudflare_account_id }}
-        backend_url: ${{ steps.backend.outputs.backend_url }}
-        invoker_key: ${{ steps.secrets.outputs.invoker_key }}
         version: ${{ steps.short.outputs.sha }}
         environment: 'staging'
         site_url: ${{ inputs.site_url }}
         site_name: ${{ inputs.site_name }}
+        mapbox_access_token: ${{ inputs.mapbox_access_token }}

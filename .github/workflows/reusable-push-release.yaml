@@ -14,12 +14,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    outputs:
-      matrix: ${{ steps.services.outputs.matrix }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - id: services
-        run: echo "matrix=$(jq -c '.services | keys + ["frontend"]' infrastructure/env/services.auto.tfvars.json)" >> "$GITHUB_OUTPUT"
       - name: Require the previous commit's run to have succeeded
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,13 +36,8 @@ jobs:
           echo "::error::No successful push-commit.yaml or push-release.yaml run for $PREVIOUS, the commit before this release. Fix or re-run it, then re-run this workflow."
           exit 1
 
-  artifacts:
-    name: artifacts-${{ matrix.service }}
+  artifact:
     needs: previous-commit
-    strategy:
-      fail-fast: false
-      matrix:
-        service: ${{ fromJSON(needs.previous-commit.outputs.matrix) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -66,23 +56,13 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - if: matrix.service != 'frontend'
-        uses: ./.template/.github/actions/backend-deploy
-        with:
-          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
-          gcp_region: ${{ vars.GCP_REGION }}
-          image_name: ${{ matrix.service }}
-          image_tag: ${{ github.sha }}
-          reuse_from: ${{ github.event.before }}
-      - if: matrix.service == 'frontend'
-        uses: ./.template/.github/actions/frontend-artifact
+      - uses: ./.template/.github/actions/frontend-artifact
         with:
           reuse_from: ${{ github.event.before }}
-          google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
 
   release-please:
-    needs: artifacts
+    needs: artifact
     runs-on: ubuntu-latest
     permissions:
       contents: read

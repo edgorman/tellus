@@ -1,8 +1,5 @@
 * @edgorman
 
-/services/backend/ @edgorman
 /services/frontend/ @edgorman
-/packages/api/ @edgorman
 /infrastructure/ @edgorman
 /.github/ @edgorman
-/services/backend/internal/entity/access.go @edgorman
