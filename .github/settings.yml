@@ -3,7 +3,7 @@ repository:
   name: tellus
   description: Tellus - local and global events on a globe. React on Cloudflare Workers, Terraform, moon, trunk-based CI/CD.
   is_template: false
-  private: true
+  private: false
   has_issues: true
   has_projects: false
   has_wiki: false
