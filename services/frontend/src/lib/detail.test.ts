@@ -50,9 +50,9 @@ describe('describePerformance', () => {
 })
 
 describe('performanceShare', () => {
-  it('shares the show, where and when, with the link', () => {
+  it('shares the show, where and when', () => {
     const p = describePerformance(w.events[0], DATES['0'][0])
-    expect(performanceShare(p)).toEqual({ text: 'Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30', url: 'https://example.com/d1' })
+    expect(performanceShare(p)).toBe('Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30')
   })
 })
 
