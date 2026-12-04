@@ -1,5 +1,5 @@
 import type { City, Town } from './places'
-import type { TellusEvent } from './events'
+import { spotKey, type TellusEvent } from './events'
 
 // GeoJSON for the map layers. Kept separate from the map so it can be tested without one.
 
@@ -25,7 +25,8 @@ export interface ShownEvent {
   lit: boolean
 }
 
-export interface EventProps {
+/** A marker for one event. */
+export interface PinProps {
   i: number
   /** Name of the marker image: one per topic group. */
   img: string
@@ -33,20 +34,52 @@ export interface EventProps {
   lit: number
   /** Spreads the draw order of markers so overlaps look the same wherever you are. */
   k: number
+  /** Events the marker stands for, which a cluster adds up. */
+  n: 1
 }
+
+/** One marker, with a count, for the events at one spot. */
+export interface SpotProps {
+  /** The spot, as {@link spotKey} writes it. */
+  spot: string
+  lit: number
+  n: number
+}
+
+export type EventProps = PinProps | SpotProps
 
 export const markerImage = (grp: string): string => 'pin-' + grp
 export const selectedImage = (grp: string): string => 'sel-' + grp
 
-export function eventFeatures(events: TellusEvent[], shown: ShownEvent[]): FeatureCollection<EventProps> {
-  return {
-    type: 'FeatureCollection',
-    features: shown.map(({ i, lit }) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [events[i].lon, events[i].lat] },
-      properties: { i, img: markerImage(events[i].grp), lit: lit ? 1 : 0.3, k: i % 250 },
-    })),
+/**
+ * Events at one spot are a single feature carrying their count, so they stay one marker however close you zoom, rather
+ * than piling up. The selected event is only left out when it is alone: the selected layer draws it, and in a stack
+ * it stays part of the count so the marker is still the spot's.
+ */
+export function eventFeatures(events: TellusEvent[], shown: ShownEvent[], selected: number | null = null): FeatureCollection<EventProps> {
+  const spots = new Map<string, ShownEvent[]>()
+  for (const s of shown) {
+    const key = spotKey(events[s.i])
+    const at = spots.get(key)
+    if (at) at.push(s)
+    else spots.set(key, [s])
   }
+  const features: Feature<EventProps>[] = []
+  spots.forEach((at, key) => {
+    const first = events[at[0].i]
+    if (at.length > 1) {
+      const lit = at.some((s) => s.lit) ? 1 : 0.3
+      features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [first.lon, first.lat] }, properties: { spot: key, lit, n: at.length } })
+    } else if (at[0].i !== selected) {
+      const { i, lit } = at[0]
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [first.lon, first.lat] },
+        properties: { i, img: markerImage(first.grp), lit: lit ? 1 : 0.3, k: i % 250, n: 1 },
+      })
+    }
+  })
+  return { type: 'FeatureCollection', features }
 }
 
 export interface SelectedProps {

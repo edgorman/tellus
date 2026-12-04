@@ -1,6 +1,6 @@
 import citiesData from '../data/cities.json'
 import countriesData from '../data/countries.json'
-import { buildMonths, fanOutStacks, norm, parseEvents, type MonthInfo, type RawRow, type TellusEvent } from './events'
+import { buildMonths, groupBySpot, norm, parseEvents, type MonthInfo, type RawRow, type TellusEvent } from './events'
 import { km, visibleIds, type LatLon, type Viewport } from './geo'
 
 /** [name, country, lat, lon]; ranked, biggest first. */
@@ -15,6 +15,8 @@ export const COUNTRIES = countriesData as Country[]
 
 export interface World {
   events: TellusEvent[]
+  /** Event indexes by spot (events at the same coordinates): a spot's events share one marker. */
+  spots: Map<string, number[]>
   cities: City[]
   /** Places of about 5,000 people or more. They arrive after the globe is up, so this is empty until then. */
   towns: Town[]
@@ -28,9 +30,9 @@ export interface World {
 export function buildWorld(rows: RawRow[], asOf: Date, cities: City[] = CITIES, countries: Country[] = COUNTRIES): World {
   const months = buildMonths(asOf)
   const events = parseEvents(rows, months)
-  fanOutStacks(events)
   return {
     events,
+    spots: groupBySpot(events),
     cities,
     towns: [],
     countries,
@@ -102,9 +104,9 @@ export interface Parent {
   zoom: number
 }
 
-export type FocusKind = 'city' | 'country' | 'region' | 'view' | 'filter' | 'note'
+export type FocusKind = 'city' | 'country' | 'region' | 'view' | 'filter' | 'note' | 'spot'
 
-/** What the sheet is about: a place, the part of the world in view, a topic across the world, or a message. */
+/** What the sheet is about: a place, the events at one spot, the part of the world in view, a topic across the world, or a message. */
 export interface Focus {
   id: string
   kind: FocusKind
@@ -209,6 +211,17 @@ export function focusFor(w: World, kind: 'city' | 'country', i: number): Focus {
     if (names.some((x) => e.pn.indexOf(x) >= 0)) ids.push(k)
   })
   return { id: 'country:' + c[0], kind: 'country', title: c[0], ids, lon: c[2], lat: c[1], zoom: c[3] }
+}
+
+/** The events at one spot, for when its marker is tapped: titled by the venue when they share one, otherwise by the town. */
+export function spotFocus(w: World, key: string): Focus | null {
+  const ids = w.spots.get(key)
+  if (!ids?.length) return null
+  const first = w.events[ids[0]]
+  const sameVenue = !!first.venue && ids.every((i) => w.events[i].venue === first.venue)
+  return {
+    id: 'spot:' + key, kind: 'spot', title: sameVenue ? first.venue! : first.place.split(',')[0], ids, lon: first.lon, lat: first.lat,
+  }
 }
 
 const short = (n: string): string => (n === 'United States of America' ? 'US' : n === 'United Kingdom' ? 'UK' : n)

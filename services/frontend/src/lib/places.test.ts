@@ -1,5 +1,6 @@
 import { world as makeWorld } from './fixtures'
-import { contextFor, focusFor, nearestCity, parentFor, placeNear, regionFor, withTowns, CITIES, COUNTRIES, type Town, type World } from './places'
+import { spotKey } from './events'
+import { contextFor, focusFor, nearestCity, parentFor, placeNear, regionFor, spotFocus, withTowns, CITIES, COUNTRIES, type Town, type World } from './places'
 
 const vp = { W: 390, H: 844, ty: 0.4 }
 let w: World
@@ -32,6 +33,26 @@ describe('focusFor', () => {
     expect(focusFor(w, 'country', countryIndex('United Kingdom')).ids).toEqual([0, 1, 2, 3])
     expect(focusFor(w, 'country', countryIndex('France')).ids).toEqual([4])
     expect(focusFor(w, 'country', countryIndex('United States of America')).ids).toEqual([5])
+  })
+})
+
+describe('spotFocus', () => {
+  const leeds = () => spotKey(w.events[0])
+
+  it('is the events at one spot, centred on it, titled by the venue when they share one', () => {
+    w.events[1].venue = 'O2 Academy Leeds'
+    expect(spotFocus(w, leeds())).toEqual({ id: 'spot:' + leeds(), kind: 'spot', title: 'O2 Academy Leeds', ids: [0, 1], lon: -1.54678, lat: 53.8023 })
+  })
+
+  it('is titled by the town when the venues differ, or there is none', () => {
+    expect(spotFocus(w, leeds())!.title).toBe('Leeds')
+    w.events[0].venue = undefined
+    w.events[1].venue = undefined
+    expect(spotFocus(w, leeds())!.title).toBe('Leeds')
+  })
+
+  it('is nothing for a spot with no events', () => {
+    expect(spotFocus(w, '0.0000:0.0000')).toBeNull()
   })
 })
 
