@@ -238,6 +238,24 @@ describe('an event', () => {
     expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument()
   })
 
+  it('links to the venue on Google Maps from the event, and not from each date row', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      setup(async () => DATES)
+      await act(async () => globe.props.onEvent(0))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(800)
+      })
+      const link = screen.getByRole('link', { name: 'Open in maps' })
+      expect(link).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=O2%20Academy%20Leeds%2C%20Leeds%2C%20United%20Kingdom')
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+      expect(screen.getAllByRole('link', { name: /maps/i })).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   describe('with a list of dates', () => {
     afterEach(() => vi.useRealTimers())
 

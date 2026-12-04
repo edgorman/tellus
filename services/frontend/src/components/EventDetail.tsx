@@ -1,5 +1,5 @@
 import type { EventDetail as Detail, Performance } from '../lib/detail'
-import { Back, Calendar, Close, Glyph, Share } from './icons'
+import { Back, Calendar, Close, Glyph, Pin, Share } from './icons'
 
 export interface DatesView {
   /** "Loading dates…", "12 dates", ...; empty when the event has none. */
@@ -22,7 +22,7 @@ interface Props {
   onShowMore: () => void
 }
 
-/** The panel for one selected event: what, when, where, the calendar and share actions, and its list of dates. */
+/** The panel for one selected event: what, when, where, the calendar, share and maps actions, and its list of dates. */
 export function EventDetail({ detail, dates, backLabel, onBack, onClose, onAddToCalendar, onShare, onPerformanceCalendar, onPerformanceShare, onShowMore }: Props) {
   return (
     <div className="tl-detail tl-fade">
@@ -59,6 +59,10 @@ export function EventDetail({ detail, dates, backLabel, onBack, onClose, onAddTo
           <Share />
           Share
         </button>
+        <a className="tl-act-quiet" href={detail.mapsUrl} target="_blank" rel="noopener noreferrer">
+          <Pin />
+          Open in maps
+        </a>
       </div>
       {dates.head && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 4, borderTop: '1px solid #22303C' }}>
