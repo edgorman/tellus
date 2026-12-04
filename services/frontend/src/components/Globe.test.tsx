@@ -116,7 +116,7 @@ const w = makeWorld()
 function props(over: Partial<GlobeProps> = {}): GlobeProps {
   return {
     token: 'pk.test', events: w.events, cities: w.cities, shown: w.events.map((_, i) => ({ i, lit: true })), selected: null, me: null,
-    ty: 0.4, spin: false, onSettle: vi.fn(), onEvent: vi.fn(), onTap: vi.fn(), onError: vi.fn(), ...over,
+    ty: 0.4, spin: false, onSettle: vi.fn(), onEvent: vi.fn(), onSpot: vi.fn(), onTap: vi.fn(), onError: vi.fn(), ...over,
   }
 }
 
@@ -157,7 +157,8 @@ describe('creating the map', () => {
   it('adds the event, city and location layers once the style is there, and an atmosphere', async () => {
     const { map } = await mount()
     expect([...map.sources.keys()].sort()).toEqual(['cities', 'events', 'me', 'selected'])
-    expect(map.sources.get('events')?.spec).toMatchObject({ type: 'geojson', cluster: true, clusterProperties: { lit: ['max', ['get', 'lit']] } })
+    // A cluster counts events, not the markers in it.
+    expect(map.sources.get('events')?.spec).toMatchObject({ type: 'geojson', cluster: true, clusterProperties: { lit: ['max', ['get', 'lit']], n: ['+', ['get', 'n']] } })
     const ids = map.layers.map((l) => l.id)
     expect(ids).toEqual(expect.arrayContaining(['event-pins', 'event-clusters', 'event-counts', 'selected-pin', 'cities-0', 'cities-3', 'me-dot']))
     expect(map.setFog).toHaveBeenCalledWith(expect.objectContaining({ 'star-intensity': expect.any(Number) }))
@@ -165,6 +166,17 @@ describe('creating the map', () => {
     const tiers = map.layers.filter((l) => String(l.id).startsWith('cities-')).map((l) => l.minzoom as number)
     expect(tiers).toEqual([...tiers].sort((a, b) => a - b))
     expect(tiers[0]).toBeCloseTo(zoomToMapbox(2.5, SIDE), 9)
+  })
+
+  it('draws the events at one spot as a count marker like a cluster, and single events as pins', async () => {
+    const { map } = await mount()
+    const layer = (id: string) => map.layers.find((l) => l.id === id)!
+    expect(layer('event-pins').filter).toEqual(['has', 'i'])
+    for (const id of ['event-halo', 'event-clusters', 'event-counts']) {
+      expect(layer(id).filter).toEqual(['any', ['has', 'point_count'], ['has', 'spot']])
+    }
+    // The count is the events a marker stands for, which a cluster adds up.
+    expect(JSON.stringify((layer('event-counts').layout as { 'text-field': unknown })['text-field'])).toContain('["get","n"]')
   })
 
   it('fades the atmosphere out over the zoom range the map allows', async () => {
@@ -218,9 +230,22 @@ describe('keeping the map in step', () => {
     const shown = [{ i: 2, lit: false }]
     rerender(<Globe ref={ref} {...p} shown={shown} selected={4} me={{ lat: 1, lon: 2 }} />)
     const events = map.sources.get('events')!.setData
-    expect(events).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ properties: { i: 2, img: 'pin-film', lit: 0.3, k: 2 } })] }))
+    expect(events).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ properties: { i: 2, img: 'pin-film', lit: 0.3, k: 2, n: 1 } })] }))
     expect(map.sources.get('selected')!.setData).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ properties: { img: 'sel-food' } })] }))
     expect(map.sources.get('me')!.setData).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ geometry: { type: 'Point', coordinates: [2, 1] } })] }))
+  })
+
+  it('sends the events at one spot as one point with their count, and keeps a selected one in it', async () => {
+    const { map, p, rerender, ref } = await mount()
+    const events = map.sources.get('events')!.setData
+    const spot = { properties: { spot: '53.8023:-1.5468', lit: 1, n: 2 }, geometry: { type: 'Point', coordinates: [-1.54678, 53.8023] } }
+    expect(events).toHaveBeenLastCalledWith(expect.objectContaining({ features: expect.arrayContaining([expect.objectContaining(spot)]) }))
+    expect((events.mock.lastCall![0] as { features: unknown[] }).features).toHaveLength(5)
+    rerender(<Globe ref={ref} {...p} selected={1} />)
+    expect(events).toHaveBeenLastCalledWith(expect.objectContaining({ features: expect.arrayContaining([expect.objectContaining(spot)]) }))
+    // Alone at its spot, a selected event is left to the selected layer.
+    rerender(<Globe ref={ref} {...p} selected={4} />)
+    expect((events.mock.lastCall![0] as { features: { properties: { i?: number } }[] }).features.some((f) => f.properties.i === 4)).toBe(false)
   })
 
   it('moves the globe up and down with the sheet', async () => {
@@ -250,6 +275,30 @@ describe('what a tap does', () => {
     expect(map.sources.get('events')!.getClusterExpansionZoom).toHaveBeenCalledWith(9, expect.any(Function))
     expect(map.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [-1.5, 53.8], zoom: 7.25 }))
     expect(p.onEvent).not.toHaveBeenCalled()
+  })
+
+  it('opens the events at a spot when its count marker is tapped, instead of zooming', async () => {
+    const { map, p } = await mount()
+    map.hits = [{ layer: { id: 'event-clusters' }, properties: { spot: '53.8023:-1.5468', n: 2 }, geometry: { coordinates: [-1.54678, 53.8023] } }]
+    await click(map)
+    expect(p.onSpot).toHaveBeenCalledWith('53.8023:-1.5468')
+    expect(map.sources.get('events')!.getClusterExpansionZoom).not.toHaveBeenCalled()
+    expect(map.easeTo).not.toHaveBeenLastCalledWith(expect.objectContaining({ center: [-1.54678, 53.8023] }))
+    expect(p.onEvent).not.toHaveBeenCalled()
+    expect(p.onTap).not.toHaveBeenCalled()
+  })
+
+  it('leaves the event open when the tap is on the spot that its selected pin covers', async () => {
+    const { map, p, rerender, ref } = await mount()
+    rerender(<Globe ref={ref} {...p} selected={1} />)
+    const at = (spot: string) => [{ layer: { id: 'event-clusters' }, properties: { spot, n: 2 }, geometry: { coordinates: [-1.54678, 53.8023] } }]
+    map.hits = [{ layer: { id: 'selected-pin' }, properties: { img: 'sel-theatre' }, geometry: { coordinates: [-1.54678, 53.8023] } }, ...at('53.8023:-1.5468')]
+    await click(map)
+    expect(p.onSpot).not.toHaveBeenCalled()
+    // Another spot still opens.
+    map.hits = at('51.5072:-0.1276')
+    await click(map)
+    expect(p.onSpot).toHaveBeenCalledWith('51.5072:-0.1276')
   })
 
   it('tells the app about a tap on bare globe, with the app zoom', async () => {

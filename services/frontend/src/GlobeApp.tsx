@@ -14,7 +14,7 @@ import { downloadFile, locate, shareOrCopy } from './lib/browser'
 import type { ShownEvent } from './lib/features'
 import { kmPerPixel, type LatLon, type View } from './lib/geo'
 import { eventUrl, linkedEventId, withoutEvent } from './lib/link'
-import { contextFor, focusFor, nearestCity, parentFor, type Focus, type World } from './lib/places'
+import { contextFor, focusFor, nearestCity, parentFor, spotFocus, type Focus, type World } from './lib/places'
 import type { RuntimeConfig } from './lib/config'
 import { interpretQuery, suggest, type Suggestion } from './lib/search'
 import { countryChips, listModel, type Chip } from './lib/sheet'
@@ -199,13 +199,13 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
       (!focusSet || focusSet.has(i)) && (!st.filter || events[i].fam === st.filter) && (!st.sub || events[i].grp === st.sub)
     const out: ShownEvent[] = []
     events.forEach((e, i) => {
-      if (i === st.sel || (st.mi >= 0 && e.mi !== st.mi)) return
+      if (st.mi >= 0 && e.mi !== st.mi) return
       const lit = inFocus(i)
       if ((st.filter || st.sub) && !lit) return
       out.push({ i, lit })
     })
     return out
-  }, [events, pf, st.focus, st.filter, st.sub, st.mi, st.sel])
+  }, [events, pf, st.focus, st.filter, st.sub, st.mi])
 
   const list = useMemo(() => listModel(world, { pf, fids, mi: st.mi, filter: st.filter, sub: st.sub }), [world, pf, fids, st.mi, st.filter, st.sub])
   const suggestions = useMemo(() => suggest(world, st.q), [world, st.q])
@@ -235,6 +235,14 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
       patch({ ...pick, focus: nf, filter: null, sub: null })
     }
     fly(ev.lon, ev.lat, Math.max(here().zoom, 90), true)
+  }
+  // A tap on the count marker for the events at one spot: the sheet lists them, and the globe flies in if it is further
+  // out. A topic filter stays, so the list matches the count on the marker.
+  function selectSpot(key: string) {
+    const f = spotFocus(world, key)
+    if (!f) return
+    patch({ focus: f, half: true, sel: null, q: '' })
+    fly(f.lon!, f.lat!, Math.max(here().zoom, 90), true)
   }
   // A shared link, "/?event=<id>", opens that event once and flies to it. The address then goes back to plain, so a reload
   // doesn't repeat it and a copied address doesn't point at an event that is no longer open.
@@ -401,6 +409,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
           spin={spin}
           onSettle={(v) => patch({ settled: v })}
           onEvent={selectEvent}
+          onSpot={selectSpot}
           onTap={tapAt}
           onError={setMapError}
         />

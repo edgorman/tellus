@@ -70,9 +70,10 @@ export function listModel(w: World, { pf, fids, mi, filter, sub }: ListInput): L
     const rows: Row[] = [{ type: 'head', text: 'Coming up' }, ...byDate(w).filter(ofMonth).slice(0, 12).map((i) => eventRow(w, i))]
     return { title: null, sub: '', rows, catChips: [], subChips: [] }
   }
+  const eventCount = (n: number) => n + (n === 1 ? ' event' : ' events')
   let subtitle = ''
   if (pf.kind === 'note') subtitle = pf.sub ?? ''
-  else if (pf.kind === 'view' && pf.live) subtitle = pf.ids.length + (pf.ids.length === 1 ? ' event' : ' events') + ' in view'
+  else if (pf.kind === 'view' && pf.live) subtitle = eventCount(pf.ids.length) + ' in view'
   let ids = fids.slice().sort((a, b) => events[a].ord - events[b].ord)
   const catChips: Chip[] = []
   const subChips: Chip[] = []
@@ -109,6 +110,8 @@ export function listModel(w: World, { pf, fids, mi, filter, sub }: ListInput): L
       if (sub) ids = ids.filter((i) => events[i].grp === sub)
     }
   }
+  // The events here that the topic and month leave: the count on the spot's marker.
+  if (pf.kind === 'spot') subtitle = eventCount(ids.length) + ' here'
   const rows: Row[] = ids.slice(0, MAX_ROWS).map((i) => eventRow(w, i))
   if (ids.length > MAX_ROWS) rows.push({ type: 'head', text: ids.length - MAX_ROWS + ' more · zoom in or use the filters to narrow down' })
   if (!rows.length) rows.push({ type: 'head', text: pf.ids.length === 0 ? 'No upcoming events here yet' : 'Nothing on this month' })
