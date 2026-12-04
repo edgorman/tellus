@@ -372,6 +372,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
           token={config.mapboxAccessToken ?? ''}
           events={events}
           cities={world.cities}
+          towns={world.towns}
           shown={shown}
           selected={st.sel}
           me={st.me}

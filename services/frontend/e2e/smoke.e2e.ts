@@ -11,11 +11,14 @@ test('the globe screen loads: search, about, and the events list', async ({ page
   await expect(page.getByRole('heading', { level: 2, name: 'London' })).toBeVisible()
 })
 
-test('the events and dates files are served', async ({ request }) => {
+test('the events, dates and towns files are served', async ({ request }) => {
   const events = await request.get('/data/events.json')
   expect(events.ok()).toBe(true)
   expect(((await events.json()) as { rows: unknown[] }).rows.length).toBeGreaterThan(100)
   expect((await request.get('/data/dates.json')).ok()).toBe(true)
+  const towns = await request.get('/data/towns.json')
+  expect(towns.ok()).toBe(true)
+  expect(((await towns.json()) as unknown[]).length).toBeGreaterThan(50000)
 })
 
 test('/robots.txt and /sitemap.xml answer', async ({ page, request }) => {

@@ -1,4 +1,4 @@
-import type { City } from './places'
+import type { City, Town } from './places'
 import type { TellusEvent } from './events'
 
 // GeoJSON for the map layers. Kept separate from the map so it can be tested without one.
@@ -89,4 +89,32 @@ export const CITY_TIERS: [number, number][] = [
   [6, 70],
   [20, 160],
   [80, Infinity],
+]
+
+export interface TownProps {
+  name: string
+  /** Population in thousands: bigger towns label first, and are shown from further out. */
+  pop: number
+}
+
+/** The towns the ranked cities do not already label. */
+export function townFeatures(towns: Town[]): FeatureCollection<TownProps> {
+  return {
+    type: 'FeatureCollection',
+    features: towns
+      .filter((t) => !t[4])
+      .map((t) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [t[2], t[1]] },
+        properties: { name: t[0], pop: t[3] },
+      })),
+  }
+}
+
+/** Which towns are labelled at each app zoom: smaller ones as you zoom in. [min app zoom, smallest town shown, in thousands]. */
+export const TOWN_TIERS: [number, number][] = [
+  [30, 150],
+  [100, 40],
+  [300, 12],
+  [900, 0],
 ]

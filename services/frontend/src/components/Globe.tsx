@@ -3,11 +3,11 @@ import type { AnyLayer, GeoJSONSource, Map as MapboxMap, MapMouseEvent, MapTouch
 import { GROUPS, type GroupKey } from '../lib/categories'
 import type { TellusEvent } from '../lib/events'
 import {
-  CITY_TIERS, cityFeatures, eventFeatures, markerImage, selectedFeatures, selectedImage, type ShownEvent,
+  CITY_TIERS, TOWN_TIERS, cityFeatures, eventFeatures, markerImage, selectedFeatures, selectedImage, townFeatures, type ShownEvent,
 } from '../lib/features'
 import { clampZoom, mapboxToZoom, MAX_ZOOM, MIN_ZOOM, wrap, zoomToMapbox, type LatLon, type View } from '../lib/geo'
 import { badgeImage, dotImage } from '../lib/icons'
-import type { City } from '../lib/places'
+import type { City, Town } from '../lib/places'
 
 export const MAP_STYLE = 'mapbox://styles/mapbox/satellite-v9'
 const START: View = { lon: -8, lat: 30, zoom: 1 }
@@ -27,6 +27,8 @@ export interface GlobeProps {
   token: string
   events: TellusEvent[]
   cities: City[]
+  /** Smaller places that label the map too; empty until they have loaded. */
+  towns: Town[]
   shown: ShownEvent[]
   selected: number | null
   me: LatLon | null
@@ -53,9 +55,9 @@ interface Hit {
 
 const reduced = (): boolean => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-/** The Mapbox globe: imagery, atmosphere, city labels, clustered event markers, and the selected event. */
+/** The Mapbox globe: imagery, atmosphere, city and town labels, clustered event markers, and the selected event. */
 export default function Globe(props: GlobeProps) {
-  const { ref, token, events, cities, shown, selected, me, ty } = props
+  const { ref, token, events, cities, towns, shown, selected, me, ty } = props
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapboxMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -262,6 +264,9 @@ export default function Globe(props: GlobeProps) {
   useEffect(() => {
     if (ready) (mapRef.current?.getSource('cities') as GeoJSONSource | undefined)?.setData(cityFeatures(cities))
   }, [ready, cities])
+  useEffect(() => {
+    if (ready) (mapRef.current?.getSource('towns') as GeoJSONSource | undefined)?.setData(townFeatures(towns))
+  }, [ready, towns])
 
   return <div ref={box} className="globe" role="application" aria-label="Interactive globe. Drag to rotate, pinch or scroll to zoom, tap a marker for the event, or a city to see what is on there." />
 }
@@ -294,6 +299,7 @@ function setupLayers(map: MapboxMap, p: GlobeProps, S: number) {
   if (dot) map.addImage('city-dot', dot, { pixelRatio: 2 })
 
   map.addSource('cities', { type: 'geojson', data: cityFeatures(p.cities) })
+  map.addSource('towns', { type: 'geojson', data: townFeatures(p.towns) })
   map.addSource('events', {
     type: 'geojson',
     data: eventFeatures(p.events, p.shown),
@@ -304,6 +310,29 @@ function setupLayers(map: MapboxMap, p: GlobeProps, S: number) {
   })
   map.addSource('selected', { type: 'geojson', data: selectedFeatures(p.events, p.selected) })
   map.addSource('me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+
+  // Mapbox places labels from the top layer down, so the biggest towns go on top of the smaller, and the cities on top of both.
+  for (let k = TOWN_TIERS.length - 1; k >= 0; k--) {
+    const [minApp, from] = TOWN_TIERS[k]
+    const pop = ['get', 'pop']
+    addLayer(map, {
+      id: 'towns-' + k,
+      type: 'symbol',
+      source: 'towns',
+      minzoom: zoomToMapbox(minApp, S),
+      filter: k === 0 ? ['>=', pop, from] : ['all', ['>=', pop, from], ['<', pop, TOWN_TIERS[k - 1][1]]],
+      layout: {
+        'icon-image': 'city-dot',
+        'text-field': ['get', 'name'],
+        'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'],
+        'text-size': 11,
+        'text-anchor': 'left',
+        'text-offset': [0.5, 0],
+        'symbol-sort-key': ['*', -1, pop],
+      },
+      paint: { 'text-color': '#EAF1F6', 'text-halo-color': 'rgba(0,0,0,0.9)', 'text-halo-width': 1.2 },
+    })
+  }
 
   // More of the ranked cities as you zoom in.
   CITY_TIERS.forEach(([minApp, upTo], k) => {

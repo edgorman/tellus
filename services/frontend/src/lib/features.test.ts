@@ -1,4 +1,4 @@
-import { CITY_TIERS, cityFeatures, eventFeatures, markerImage, selectedFeatures, selectedImage } from './features'
+import { CITY_TIERS, TOWN_TIERS, cityFeatures, eventFeatures, markerImage, selectedFeatures, selectedImage, townFeatures } from './features'
 import { world as makeWorld } from './fixtures'
 
 describe('eventFeatures', () => {
@@ -46,5 +46,19 @@ describe('cityFeatures', () => {
   it('shows more cities as you zoom in', () => {
     expect(CITY_TIERS.map((t) => t[0])).toEqual([...CITY_TIERS.map((t) => t[0])].sort((a, b) => a - b))
     expect(CITY_TIERS.map((t) => t[1])).toEqual([25, 70, 160, Infinity])
+  })
+})
+
+describe('townFeatures', () => {
+  it('makes a point for each town longitude first, with its population, and skips those a city already labels', () => {
+    const fc = townFeatures([['Southampton', 50.904, -1.404, 270], ['Leeds', 53.796, -1.548, 536, 1], ['Totton', 50.919, -1.49, 34]])
+    expect(fc.features.map((f) => f.properties)).toEqual([{ name: 'Southampton', pop: 270 }, { name: 'Totton', pop: 34 }])
+    expect(fc.features[0].geometry.coordinates).toEqual([-1.404, 50.904])
+  })
+
+  it('shows smaller towns as you zoom in, down to everything', () => {
+    expect(TOWN_TIERS.map((t) => t[0])).toEqual([...TOWN_TIERS.map((t) => t[0])].sort((a, b) => a - b))
+    expect(TOWN_TIERS.map((t) => t[1])).toEqual([...TOWN_TIERS.map((t) => t[1])].sort((a, b) => b - a))
+    expect(TOWN_TIERS.at(-1)![1]).toBe(0)
   })
 })

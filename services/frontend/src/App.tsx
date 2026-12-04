@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import GlobeApp from './GlobeApp'
 import type { RuntimeConfig } from './lib/config'
-import { loadWorld } from './lib/data'
+import { loadTowns, loadWorld } from './lib/data'
 import { releaseUrl } from './lib/format'
-import type { World } from './lib/places'
+import { withTowns, type Town, type World } from './lib/places'
 
 /** The title page: shown while the events load, and when there is no map to show them on. */
 function Placeholder({ config, note }: { config: RuntimeConfig; note: string }) {
@@ -27,7 +27,8 @@ function Placeholder({ config, note }: { config: RuntimeConfig; note: string }) 
 }
 
 function App({ config }: { config: RuntimeConfig }) {
-  const [world, setWorld] = useState<World | null>(null)
+  const [loaded, setLoaded] = useState<World | null>(null)
+  const [towns, setTowns] = useState<Town[] | null>(null)
   const [failed, setFailed] = useState(false)
   const hasToken = !!config.mapboxAccessToken
 
@@ -35,13 +36,23 @@ function App({ config }: { config: RuntimeConfig }) {
     if (!hasToken) return
     let live = true
     loadWorld().then(
-      (w) => live && setWorld(w),
+      (w) => {
+        if (!live) return
+        setLoaded(w)
+        // The towns are large, so they come after the events. Without them the map keeps its ranked cities.
+        loadTowns().then(
+          (t) => live && setTowns(t),
+          () => {},
+        )
+      },
       () => live && setFailed(true),
     )
     return () => {
       live = false
     }
   }, [hasToken])
+
+  const world = useMemo(() => (loaded && towns ? withTowns(loaded, towns) : loaded), [loaded, towns])
 
   if (!hasToken) return <Placeholder config={config} note="The globe needs a Mapbox access token. See docs/getting-started.md." />
   if (failed) return <Placeholder config={config} note="The events couldn’t be loaded. Try again in a moment." />

@@ -1,6 +1,6 @@
 import type { DatesFile } from './detail'
 import type { RawRow } from './events'
-import { buildWorld, type World } from './places'
+import { buildWorld, type Town, type World } from './places'
 
 /** The fixed data set: events, as rows, and the date they were collected. */
 interface EventsFile {
@@ -21,4 +21,11 @@ export async function loadDates(fetchImpl: typeof fetch = fetch): Promise<DatesF
   const response = await fetchImpl('/data/dates.json')
   if (!response.ok) throw new Error('dates ' + response.status)
   return (await response.json()) as DatesFile
+}
+
+/** Places of about 5,000 people or more, for labels and for naming a view. Large, so they are fetched once the events are in. */
+export async function loadTowns(fetchImpl: typeof fetch = fetch): Promise<Town[]> {
+  const response = await fetchImpl('/data/towns.json')
+  if (!response.ok) throw new Error('towns ' + response.status)
+  return (await response.json()) as Town[]
 }
