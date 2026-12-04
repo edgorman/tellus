@@ -1,4 +1,4 @@
-import { describeEvent, describePerformance, eventIcs, eventShare, performanceIcs, performanceShare } from './detail'
+import { describeEvent, describePerformance, eventIcs, eventShare, mapsUrl, performanceIcs, performanceShare } from './detail'
 import { DATES, world as makeWorld } from './fixtures'
 import type { World } from './places'
 
@@ -28,6 +28,17 @@ describe('describeEvent', () => {
     expect(describeEvent(w.events[0], w.months)).toMatchObject({ sourceName: 'Data Thistle', sourceUrl: 'https://example.com/fishies', sourceNote: '' })
     expect(describeEvent(w.events[3], w.months)).toMatchObject({ sourceName: 'Venue on Google Maps', sourceNote: ' · no event page found' })
     expect(describeEvent(w.events[5], w.months).sourceName).toBe('')
+  })
+})
+
+describe('mapsUrl', () => {
+  it('searches Google Maps for the venue and its place', () => {
+    expect(mapsUrl(w.events[0])).toBe('https://www.google.com/maps/search/?api=1&query=O2%20Academy%20Leeds%2C%20Leeds%2C%20United%20Kingdom')
+    expect(describeEvent(w.events[0], w.months).mapsUrl).toBe(mapsUrl(w.events[0]))
+  })
+
+  it('searches the place alone when the source gave no venue', () => {
+    expect(mapsUrl(w.events[5])).toBe('https://www.google.com/maps/search/?api=1&query=New%20York%2C%20United%20States%20of%20America')
   })
 })
 
