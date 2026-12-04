@@ -282,6 +282,19 @@ describe('what a tap does', () => {
     expect(p.onTap).not.toHaveBeenCalled()
   })
 
+  it('leaves the event open when the tap is on the spot that its selected pin covers', async () => {
+    const { map, p, rerender, ref } = await mount()
+    rerender(<Globe ref={ref} {...p} selected={1} />)
+    const at = (spot: string) => [{ layer: { id: 'event-clusters' }, properties: { spot, n: 2 }, geometry: { coordinates: [-1.54678, 53.8023] } }]
+    map.hits = [{ layer: { id: 'selected-pin' }, properties: { img: 'sel-theatre' }, geometry: { coordinates: [-1.54678, 53.8023] } }, ...at('53.8023:-1.5468')]
+    await click(map)
+    expect(p.onSpot).not.toHaveBeenCalled()
+    // Another spot still opens.
+    map.hits = at('51.5072:-0.1276')
+    await click(map)
+    expect(p.onSpot).toHaveBeenCalledWith('51.5072:-0.1276')
+  })
+
   it('tells the app about a tap on bare globe, with the app zoom', async () => {
     const { map, p } = await mount()
     map.zoom = zoomToMapbox(40, SIDE)

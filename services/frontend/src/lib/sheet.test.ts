@@ -39,8 +39,10 @@ describe('listModel for a spot', () => {
     expect(all.title).toBe('Leeds')
     expect(all.sub).toBe('2 events here')
     expect(all.rows.map((r) => (r as EventRow).title)).toEqual(['Fishies', 'Hamlet'])
-    // The month narrows the list, and the count with it.
+    // The month and the topic narrow the list, and the count with it: it is the count on the spot's marker.
     expect(listModel(w, { pf, fids: [1], mi: 0, ...noFilter }).sub).toBe('1 event here')
+    expect(listModel(w, { pf, fids: pf.ids, mi: -1, filter: 'arts', sub: null }).sub).toBe('2 events here')
+    expect(listModel(w, { pf, fids: pf.ids, mi: -1, filter: 'arts', sub: 'music' }).sub).toBe('1 event here')
   })
 })
 

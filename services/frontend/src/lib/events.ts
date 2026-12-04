@@ -119,7 +119,7 @@ export function parseEvents(rows: RawRow[], months: MonthInfo[]): TellusEvent[] 
   })
 }
 
-/** Events at the same coordinates (to about 10 m) are at one spot: a venue, or the point a town resolves to. */
+/** Events whose coordinates agree to four decimal places (about 10 m) are at one spot: a venue, or the point a town resolves to. */
 export const spotKey = (e: { lat: number; lon: number }): string => e.lat.toFixed(4) + ':' + e.lon.toFixed(4)
 
 /** Event indexes by spot, in event order. The map draws a spot's events as one marker with a count. */

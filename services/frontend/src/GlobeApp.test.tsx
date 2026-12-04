@@ -217,6 +217,21 @@ describe('the events at one spot', () => {
     expect(screen.getByText('2 events here')).toBeInTheDocument()
   })
 
+  it('keep the topic filter, so the list matches the count on the marker', async () => {
+    const { user, world } = setup()
+    await user.click(within(screen.getByRole('group', { name: 'Busiest countries' })).getByRole('button', { name: /United Kingdom/ }))
+    await user.click(within(screen.getByRole('group', { name: 'Topics' })).getByRole('button', { name: 'Arts & culture 4' }))
+    await user.click(within(screen.getByRole('group', { name: 'Kinds of event' })).getByRole('button', { name: 'Music 2' }))
+    // With the filter on, the map only has the music events, and the spot at Leeds has one of them.
+    expect(globe.props.shown.map((s) => s.i)).toEqual([0, 3])
+    await tapSpot(world)
+    expect(screen.getByRole('heading', { level: 2, name: 'Leeds' })).toBeInTheDocument()
+    expect(screen.getByText('1 event here')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Fishies/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Hamlet/ })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Kinds of event' })).getByRole('button', { name: 'Music 1' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('stop dimming the rest of the map when the panel is closed', async () => {
     const { user, world } = setup()
     await tapSpot(world)

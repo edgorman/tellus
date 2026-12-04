@@ -230,11 +230,13 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
     }
     fly(ev.lon, ev.lat, Math.max(here().zoom, 90), true)
   }
-  // A tap on the count marker for the events at one spot: the sheet lists them, and the globe flies in if it is further out.
+  // A tap on the count marker for the events at one spot: the sheet lists them, and the globe flies in if it is further
+  // out. A topic filter stays, so the list matches the count on the marker.
   function selectSpot(key: string) {
     const f = spotFocus(world, key)
     if (!f) return
-    setFocus({ ...f, zoom: Math.max(here().zoom, 90) })
+    patch({ focus: f, half: true, sel: null, q: '' })
+    fly(f.lon!, f.lat!, Math.max(here().zoom, 90), true)
   }
   // A tap on the globe: open the nearest city if one is close to the tap, otherwise collapse the sheet.
   function tapAt(at: LatLon, zoom: number) {

@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import type { AnyLayer, GeoJSONSource, Map as MapboxMap, MapMouseEvent, MapTouchEvent } from 'mapbox-gl'
 import { atmosphereFog } from '../lib/atmosphere'
 import { GROUPS, type GroupKey } from '../lib/categories'
-import type { TellusEvent } from '../lib/events'
+import { spotKey, type TellusEvent } from '../lib/events'
 import {
   CITY_TIERS, cityFeatures, eventFeatures, markerImage, selectedFeatures, selectedImage, type ShownEvent,
 } from '../lib/features'
@@ -186,7 +186,9 @@ export default function Globe(props: GlobeProps) {
           if (pin) {
             latest.current.onEvent(Number(pin.properties?.i))
           } else if (badge && typeof spot === 'string') {
-            latest.current.onSpot(spot)
+            // The selected event's pin covers its spot's marker, and tapping the selected event leaves it open.
+            const { selected: sel, events: all } = latest.current
+            if (sel === null || spotKey(all[sel]) !== spot) latest.current.onSpot(spot)
           } else if (badge) {
             const source = map.getSource('events') as GeoJSONSource
             const [lng, lat] = badge.geometry.coordinates
