@@ -36,21 +36,27 @@ function App({ config }: { config: RuntimeConfig }) {
     if (!hasToken) return
     let live = true
     loadWorld().then(
-      (w) => {
-        if (!live) return
-        setLoaded(w)
-        // The towns are large, so they come after the events. Without them the map keeps its ranked cities.
-        loadTowns().then(
-          (t) => live && setTowns(t),
-          () => {},
-        )
-      },
+      (w) => live && setLoaded(w),
       () => live && setFailed(true),
     )
     return () => {
       live = false
     }
   }, [hasToken])
+
+  // The towns are large, so they come after the events. Without them the map keeps its ranked cities.
+  const eventsIn = loaded !== null
+  useEffect(() => {
+    if (!eventsIn) return
+    let live = true
+    loadTowns().then(
+      (t) => live && setTowns(t),
+      (e) => console.warn('The towns could not be loaded; the map keeps its ranked cities.', e),
+    )
+    return () => {
+      live = false
+    }
+  }, [eventsIn])
 
   const world = useMemo(() => (loaded && towns ? withTowns(loaded, towns) : loaded), [loaded, towns])
 

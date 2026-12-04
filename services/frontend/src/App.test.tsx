@@ -64,12 +64,13 @@ describe('App with a Mapbox token', () => {
   })
 
   it('keeps the globe, with its ranked cities, when the towns cannot be loaded', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.stubGlobal('fetch', served(() => new Response('nope', { status: 500 })))
     render(<App config={withToken} />)
     expect(await screen.findByTestId('globe-app')).toHaveAttribute('data-towns', '0')
-    // Give the failed request time to settle: the globe stays.
-    await new Promise((r) => setTimeout(r, 20))
+    await waitFor(() => expect(warn).toHaveBeenCalled())
     expect(screen.getByTestId('globe-app')).toHaveAttribute('data-towns', '0')
+    warn.mockRestore()
   })
 
   it('says so when the events cannot be loaded', async () => {

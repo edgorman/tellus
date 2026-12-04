@@ -93,9 +93,9 @@ const TOWNS: Town[] = [
 ]
 
 describe('naming a view after the towns near it', () => {
-  it('before the towns have loaded, is the nearest ranked city, which can be far off', () => {
+  it('before the towns have loaded, is "Around" the nearest ranked city, which can be far off', () => {
     expect(placeNear(w, 50.904, -1.404, 19)).toMatchObject({ name: 'London', r: 0 })
-    expect(contextFor(w, 50.904, -1.404, 400, vp).title).toBe('Near London')
+    expect(contextFor(w, 50.904, -1.404, 400, vp).title).toBe('Around London')
   })
 
   it('is the town you are in, even with a smaller one nearer', () => {

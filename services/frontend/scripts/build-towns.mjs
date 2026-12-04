@@ -40,9 +40,9 @@ for (const line of readFileSync(input, 'utf8').split('\n')) {
   const f = line.split('\t')
   if (f.length < 15) continue
   const population = Number(f[14])
-  if (population < MIN_POPULATION || SKIP_FEATURES.has(f[7])) continue
   const lat = Number(Number(f[4]).toFixed(3))
   const lon = Number(Number(f[5]).toFixed(3))
+  if (!(population >= MIN_POPULATION) || !Number.isFinite(lat) || !Number.isFinite(lon) || SKIP_FEATURES.has(f[7])) continue
   const row = [f[1], lat, lon, Math.round(population / 1000)]
   if (listed(norm(f[1]), lat, lon)) row.push(1)
   towns.push(row)

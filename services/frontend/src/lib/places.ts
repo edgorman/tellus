@@ -87,8 +87,12 @@ export function placeNear(w: World, lat: number, lon: number, V: number): Near |
   return inside ?? central ?? nearest
 }
 
-/** "Southampton" once it fills the view, "Around Southampton" with it in view, "Near Southampton" when it is just out of view. */
-const placeTitle = (p: Near, V: number): string => (p.d <= p.r && V <= p.r ? p.name : (p.d <= V ? 'Around ' : 'Near ') + p.name)
+/**
+ * "Southampton" once it fills the view, "Around Southampton" with it in view, "Near Southampton" when it is just out of
+ * view. A ranked city has no size (r is 0) and is always "Around", as before the towns.
+ */
+const placeTitle = (p: Near, V: number): string =>
+  p.d <= p.r && V <= p.r ? p.name : (p.r === 0 || p.d <= V ? 'Around ' : 'Near ') + p.name
 
 /** Where a breadcrumb or a chip sends the globe. */
 export interface Parent {
