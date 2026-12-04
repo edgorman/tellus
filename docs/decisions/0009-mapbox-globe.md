@@ -14,6 +14,7 @@ The globe is the product. The first version has to run with no backend ([8](0008
 - **The CSP gains what Mapbox needs, and nothing broader.** `worker-src blob:` and `child-src blob:` for its web worker, `blob:` and `https://*.mapbox.com` for images, `https://*.mapbox.com` and `https://events.mapbox.com` for tiles and telemetry. `img-src` no longer allows any `https:` origin. `geolocation` is allowed for the page itself, for "zoom to my location".
 - **The events are `public/data/events.json`**, fetched at start. The dates for each event are in `dates.json`, fetched once the globe is up and only needed for an event's detail and the date scrubber. Both are a fixed sample from Data Thistle ([8](0008-frontend-only.md)), and the About sheet says so.
 - **What works without a server is in:** the globe, clusters, search, topic and date filters, event details, calendar files and sharing. Watching a place, a profile and email alerts are not, and wait for a backend.
+- **An event's link is `/?event=<id>`, and both Share buttons share it.** (On a date's row, the booking page is the Open button.) The id is a hash of the event's title, venue and place, not its row and not its date (a series shows its next date, which moves), so it survives a refresh of the data. The page opens that event and flies to it, then drops the parameter from the address; an event that is gone gets a message instead. The link is built from the page's own origin, not `siteUrl`, so a share from staging opens staging.
 - **Deliberate differences from the prototype.** A calendar file for an event with no start time is an all-day event, not an invented time. The topic keyword `zoo` matches the whole word only, so "zoom in" is a zoom command and not a zoo search.
 
 ## Consequences
@@ -21,4 +22,5 @@ The globe is the product. The first version has to run with no backend ([8](0008
 - `mapbox-gl` is under Mapbox's terms, not an open-source licence, and its imagery is credited in the About sheet and by the map's own attribution. Replacing it means replacing the map layer and its CSP entries; the place logic, search and sheet don't depend on it.
 - The map's style is the `MAP_STYLE` constant in `components/Globe.tsx`.
 - The bundle is large because of Mapbox GL (about 530 kB gzipped), and loads in its own chunk.
+- Links made now carry the hash. When a backend gives events real ids it has to keep resolving these, or they land on the "gone" message.
 - Unit tests fake the map. The real thing needs WebGL and a token, so the smoke test that runs against staging is where it is exercised.

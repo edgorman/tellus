@@ -51,6 +51,8 @@ export interface RawExtra {
 export type RawRow = [number, number, GroupKey, string, string, string, number, RawExtra | null]
 
 export interface TellusEvent {
+  /** Names the event in a shared link ("?event=<id>"); see `eventId`. */
+  id: string
   lat: number
   lon: number
   date: string
@@ -83,15 +85,34 @@ export interface TellusEvent {
   last?: string
 }
 
+/**
+ * What names an event in a link: a hash of its title, venue and place, so it survives a refresh of the data and a
+ * reorder of the rows. The date is left out because a series shows its next date, which moves. The same text twice
+ * gets "-2", "-3", ... in row order, so those ids last only as long as the rows' order does.
+ */
+export function eventId(title: string, venue: string | undefined, place: string, taken: ReadonlySet<string> = new Set()): string {
+  const text = [title, venue ?? '', place].join('\n')
+  // 32-bit FNV-1a: it only has to be short and the same every time.
+  let h = 0x811c9dc5
+  for (let k = 0; k < text.length; k++) h = Math.imul(h ^ text.charCodeAt(k), 0x01000193)
+  const base = (h >>> 0).toString(36)
+  let id = base
+  for (let n = 2; taken.has(id); n++) id = base + '-' + n
+  return id
+}
+
 export function parseEvents(rows: RawRow[], months: MonthInfo[]): TellusEvent[] {
   const monthIndex = new Map(months.map((m, k) => [m.ab, k]))
+  const ids = new Set<string>()
   return rows.map((r) => {
     const g = GROUPS[r[2]]
     const [mon, day] = r[3].split(' ')
     const mi = monthIndex.get(mon) ?? 0
     const x = r[7]
+    const id = eventId(r[4], x?.v, r[5], ids)
+    ids.add(id)
     const e: TellusEvent = {
-      lat: r[0], lon: r[1], date: r[3], title: r[4], place: r[5],
+      id, lat: r[0], lon: r[1], date: r[3], title: r[4], place: r[5],
       grp: g.key, fam: g.fam, color: g.color, glyph: g.glyph,
       pn: norm(r[5]), mi, ord: mi * 100 + Number(day),
     }

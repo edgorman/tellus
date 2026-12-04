@@ -13,6 +13,7 @@ import {
 import { downloadFile, locate, shareOrCopy } from './lib/browser'
 import type { ShownEvent } from './lib/features'
 import { kmPerPixel, type LatLon, type View } from './lib/geo'
+import { eventUrl, linkedEventId, withoutEvent } from './lib/link'
 import { contextFor, focusFor, nearestCity, parentFor, spotFocus, type Focus, type World } from './lib/places'
 import type { RuntimeConfig } from './lib/config'
 import { interpretQuery, suggest, type Suggestion } from './lib/search'
@@ -20,6 +21,11 @@ import { countryChips, listModel, type Chip } from './lib/sheet'
 import './globe.css'
 
 const HOME: View = { lon: -8, lat: 30, zoom: 1 }
+
+/** From this width the 560 px sheet leaves the side controls and the date pill (up to 143 px) clear on both sides. */
+const WIDE = 880
+/** Where the side controls and date pill stay on a wide screen: the height they have over the collapsed sheet. */
+const WIDE_BOTTOM = 204
 
 /** Where the globe's centre sits, as a fraction of the screen height: higher while the sheet is open. */
 const tyFor = (half: boolean) => (half ? 0.32 : 0.4)
@@ -168,10 +174,10 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
     }
   }, [])
 
-  const say = useCallback((text: string) => {
+  const say = useCallback((text: string, ms = 3200) => {
     patch({ toast: text })
     clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => patch({ toast: '' }), 3200)
+    toastTimer.current = setTimeout(() => patch({ toast: '' }), ms)
   }, [])
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
@@ -238,6 +244,19 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
     patch({ focus: f, half: true, sel: null, q: '' })
     fly(f.lon!, f.lat!, Math.max(here().zoom, 90), true)
   }
+  // A shared link, "/?event=<id>", opens that event once and flies to it. The address then goes back to plain, so a reload
+  // doesn't repeat it and a copied address doesn't point at an event that is no longer open.
+  const arrived = useRef(false)
+  useEffect(() => {
+    if (arrived.current) return
+    arrived.current = true
+    const id = linkedEventId(window.location.search)
+    if (!id) return
+    window.history.replaceState(window.history.state, '', withoutEvent(window.location.href))
+    const i = events.findIndex((e) => e.id === id)
+    if (i >= 0) selectEvent(i)
+    else say('That event isn’t on Tellus any more. It may have ended or been taken down.', 6000)
+  })
   // A tap on the globe: open the nearest city if one is close to the tap, otherwise collapse the sheet.
   function tapAt(at: LatLon, zoom: number) {
     const ci = nearestCity(world, at.lat, at.lon, Math.max(40, kmPerPixel(zoom, side) * 34))
@@ -332,6 +351,8 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
       rows: perf.slice(0, nShow).map((r) => describePerformance(ev, r)),
       more: Math.max(0, perf.length - nShow),
     }
+    // Both Share buttons bring people back here, to this event, on whichever site they were shared from.
+    const link = eventUrl(window.location.origin, ev.id)
     const outcome = (o: Awaited<ReturnType<typeof shareOrCopy>>) => {
       if (o === 'copied') say('Copied to clipboard')
       else if (o === 'failed') say('Couldn’t copy')
@@ -345,23 +366,22 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
         onBack={() => patch({ sel: null })}
         onClose={closeSheet}
         onAddToCalendar={() => say(downloadFile('event.ics', eventIcs(ev, i, world.months)) ? 'Calendar file downloaded' : 'Couldn’t create the calendar file')}
-        onShare={() => void shareOrCopy({ title: ev.title, text: eventShare(ev, world.months) }).then(outcome)}
+        onShare={() => void shareOrCopy({ title: ev.title, text: eventShare(ev, world.months), url: link }).then(outcome)}
         onPerformanceCalendar={(p: Performance) =>
           say(downloadFile('event-' + p.row[0] + '.ics', performanceIcs(ev, i, p)) ? 'Calendar file downloaded' : 'Couldn’t create the calendar file')
         }
-        onPerformanceShare={(p: Performance) => {
-          const s = performanceShare(p)
-          void shareOrCopy({ title: p.what, text: s.text, url: s.url || undefined }).then(outcome)
-        }}
+        onPerformanceShare={(p: Performance) => void shareOrCopy({ title: p.what, text: performanceShare(p), url: link }).then(outcome)}
         onShowMore={() => patch({ datesFor: i, datesN: nShow + 25 })}
       />
     )
   }
 
-  // Side controls ride just above the sheet, and hide when the sheet leaves no room for them.
+  // Side controls ride just above the sheet, and hide when the sheet leaves no room for them; on a wide screen they stay put.
   const room = H - 56 - 78
-  const fits = dockH + 10 <= room
-  const controlsBottom = Math.max(10, Math.min(dockH + 10 + keyboard, room))
+  const wide = W >= WIDE
+  const fits = wide || dockH + 10 <= room
+  const toastBottom = Math.max(10, Math.min(dockH + 10 + keyboard, room))
+  const controlsBottom = wide ? Math.min(WIDE_BOTTOM + keyboard, room) : toastBottom
 
   const spin = !st.focus && st.sel === null && !st.half && !st.about && !st.scrub && !keyboard && !typing && !st.q
   const heading = list.title ?? (st.tip < 0 ? 'Find your next event' : TIPS[st.tip])
@@ -408,7 +428,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
         onSelect={(mi) => patch({ mi, sel: null })}
         onOpenChange={(scrub) => patch({ scrub })}
       />
-      <Toast text={st.toast} bottom={controlsBottom} />
+      <Toast text={st.toast} bottom={toastBottom} />
 
       <Dock
         ref={dock}
