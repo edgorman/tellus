@@ -1,4 +1,4 @@
-import { describeEvent, describePerformance, eventIcs, eventShare, performanceIcs, performanceShare } from './detail'
+import { describeEvent, describePerformance, eventIcs, eventShare, mapsUrl, performanceIcs, performanceShare } from './detail'
 import { DATES, world as makeWorld } from './fixtures'
 import type { World } from './places'
 
@@ -31,6 +31,17 @@ describe('describeEvent', () => {
   })
 })
 
+describe('mapsUrl', () => {
+  it('searches Google Maps for the venue and its place', () => {
+    expect(mapsUrl(w.events[0])).toBe('https://www.google.com/maps/search/?api=1&query=O2%20Academy%20Leeds%2C%20Leeds%2C%20United%20Kingdom')
+    expect(describeEvent(w.events[0], w.months).mapsUrl).toBe(mapsUrl(w.events[0]))
+  })
+
+  it('searches the place alone when the source gave no venue', () => {
+    expect(mapsUrl(w.events[5])).toBe('https://www.google.com/maps/search/?api=1&query=New%20York%2C%20United%20States%20of%20America')
+  })
+})
+
 describe('describePerformance', () => {
   it('lists a show by date and time, with the venue beneath', () => {
     const p = describePerformance(w.events[0], DATES['0'][1])
@@ -50,9 +61,9 @@ describe('describePerformance', () => {
 })
 
 describe('performanceShare', () => {
-  it('shares the show, where and when, with the link', () => {
+  it('shares the show, where and when', () => {
     const p = describePerformance(w.events[0], DATES['0'][0])
-    expect(performanceShare(p)).toEqual({ text: 'Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30', url: 'https://example.com/d1' })
+    expect(performanceShare(p)).toBe('Fishies · O2 Academy Leeds · Wed 2 Dec 2026 · 23:30')
   })
 })
 

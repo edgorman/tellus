@@ -27,6 +27,12 @@ const icsStamp = (d: Date): string =>
 
 const icsDate = (d: Date): string => icsStamp(d).slice(0, 8)
 
+/** A Google Maps search for where an event is held: its venue and place, or just the place when the source gave no venue. */
+export function mapsUrl(ev: TellusEvent): string {
+  const query = [ev.venue, ev.place].filter(Boolean).join(', ')
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query)
+}
+
 export interface EventDetail {
   title: string
   category: string
@@ -35,6 +41,7 @@ export interface EventDetail {
   /** "Sat 5 Dec 2026 · 19:30", without the time when the source gave none. */
   when: string
   place: string
+  mapsUrl: string
   description: string
   sourceName: string
   sourceUrl: string
@@ -64,6 +71,7 @@ export function describeEvent(ev: TellusEvent, months: MonthInfo[]): EventDetail
     glyph: ev.glyph,
     when,
     place: ev.place,
+    mapsUrl: mapsUrl(ev),
     description:
       (ev.venue ? `At ${ev.venue}, ${city}.` : `In ${city}.`) + lists + series + (ev.approx ? ' Approximate location (town level).' : ''),
     sourceName: ev.src ? (ev.mapLink ? 'Venue on Google Maps' : (SOURCE_NAMES[ev.src] ?? ev.src)) : '',
@@ -105,8 +113,8 @@ export function describePerformance(ev: TellusEvent, r: DateRow): Performance {
 }
 
 /** The text shared for one performance. */
-export function performanceShare(p: Performance): { text: string; url: string } {
-  return { text: p.what + ' · ' + (p.where ? p.where + ' · ' : '') + p.when, url: p.row[4] || '' }
+export function performanceShare(p: Performance): string {
+  return p.what + ' · ' + (p.where ? p.where + ' · ' : '') + p.when
 }
 
 /** The text shared for an event with no list of dates. */
