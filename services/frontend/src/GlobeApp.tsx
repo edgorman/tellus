@@ -21,6 +21,11 @@ import './globe.css'
 
 const HOME: View = { lon: -8, lat: 30, zoom: 1 }
 
+/** From this width the 560 px sheet leaves the side controls and the date pill (up to 143 px) clear on both sides. */
+const WIDE = 880
+/** Where the side controls and date pill stay on a wide screen: the height they have over the collapsed sheet. */
+const WIDE_BOTTOM = 204
+
 /** Where the globe's centre sits, as a fraction of the screen height: higher while the sheet is open. */
 const tyFor = (half: boolean) => (half ? 0.32 : 0.4)
 
@@ -350,10 +355,12 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
     )
   }
 
-  // Side controls ride just above the sheet, and hide when the sheet leaves no room for them.
+  // Side controls ride just above the sheet, and hide when the sheet leaves no room for them; on a wide screen they stay put.
   const room = H - 56 - 78
-  const fits = dockH + 10 <= room
-  const controlsBottom = Math.max(10, Math.min(dockH + 10 + keyboard, room))
+  const wide = W >= WIDE
+  const fits = wide || dockH + 10 <= room
+  const toastBottom = Math.max(10, Math.min(dockH + 10 + keyboard, room))
+  const controlsBottom = wide ? Math.min(WIDE_BOTTOM + keyboard, room) : toastBottom
 
   const spin = !st.focus && st.sel === null && !st.half && !st.about && !st.scrub && !keyboard && !typing && !st.q
   const heading = list.title ?? (st.tip < 0 ? 'Find your next event' : TIPS[st.tip])
@@ -399,7 +406,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
         onSelect={(mi) => patch({ mi, sel: null })}
         onOpenChange={(scrub) => patch({ scrub })}
       />
-      <Toast text={st.toast} bottom={controlsBottom} />
+      <Toast text={st.toast} bottom={toastBottom} />
 
       <Dock
         ref={dock}
