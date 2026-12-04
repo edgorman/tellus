@@ -1,8 +1,21 @@
 import { expect, test } from '@playwright/test'
 
-test('the app loads', async ({ page }) => {
+test('the globe screen loads: search, about, and the events list', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'tellus' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Search a place or ask about events' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^About / })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2 })).toBeVisible()
+  // The events are served with the app, and a search finds some.
+  await page.getByRole('textbox', { name: 'Search a place or ask about events' }).fill('london')
+  await page.getByRole('option', { name: /London/ }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'London' })).toBeVisible()
+})
+
+test('the events and dates files are served', async ({ request }) => {
+  const events = await request.get('/data/events.json')
+  expect(events.ok()).toBe(true)
+  expect(((await events.json()) as { rows: unknown[] }).rows.length).toBeGreaterThan(100)
+  expect((await request.get('/data/dates.json')).ok()).toBe(true)
 })
 
 test('/robots.txt and /sitemap.xml answer', async ({ page, request }) => {
