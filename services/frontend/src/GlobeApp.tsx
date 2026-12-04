@@ -13,6 +13,7 @@ import {
 import { downloadFile, locate, shareOrCopy } from './lib/browser'
 import type { ShownEvent } from './lib/features'
 import { kmPerPixel, type LatLon, type View } from './lib/geo'
+import { keyboardHeight } from './lib/keyboard'
 import { eventUrl, linkedEventId, withoutEvent } from './lib/link'
 import { contextFor, focusFor, nearestCity, parentFor, spotFocus, type Focus, type World } from './lib/places'
 import type { RuntimeConfig } from './lib/config'
@@ -108,11 +109,9 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
   }, [])
   useEffect(() => {
     const vv = window.visualViewport
-    if (!vv) return
-    const onResize = () => {
-      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
-      setKeyboard(kb < 80 ? 0 : kb)
-    }
+    const el = root.current
+    if (!vv || !el) return
+    const onResize = () => setKeyboard(keyboardHeight(el.getBoundingClientRect().bottom, vv.offsetTop, vv.height))
     vv.addEventListener('resize', onResize)
     vv.addEventListener('scroll', onResize)
     return () => {
