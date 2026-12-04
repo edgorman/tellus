@@ -5,9 +5,10 @@ test('the globe screen loads: search, about, and the events list', async ({ page
   await expect(page.getByRole('textbox', { name: 'Search a place or ask about events' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^About / })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2 })).toBeVisible()
-  // The events are served with the app, and a search finds some.
+  // The data is served with the app, and a search finds a place in it. Events with London in their title or venue are
+  // suggested too, so pick the city row by its whole name (its country is the hint line).
   await page.getByRole('textbox', { name: 'Search a place or ask about events' }).fill('london')
-  await page.getByRole('option', { name: /London/ }).click()
+  await page.getByRole('option', { name: 'London United Kingdom', exact: true }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'London' })).toBeVisible()
 })
 
