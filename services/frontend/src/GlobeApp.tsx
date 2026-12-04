@@ -15,7 +15,7 @@ import type { ShownEvent } from './lib/features'
 import { kmPerPixel, type LatLon, type View } from './lib/geo'
 import { keyboardHeight } from './lib/keyboard'
 import { eventUrl, linkedEventId, withoutEvent } from './lib/link'
-import { contextFor, focusFor, nearestCity, parentFor, spotFocus, type Focus, type World } from './lib/places'
+import { contextFor, focusFor, nearestCity, parentFor, spotFocus, townZoom, type Focus, type World } from './lib/places'
 import type { RuntimeConfig } from './lib/config'
 import { interpretQuery, suggest, type Suggestion } from './lib/search'
 import { countryChips, listModel, type Chip } from './lib/sheet'
@@ -267,6 +267,13 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
       setFocus(f)
     } else patch({ half: false, sel: null })
   }
+  // A town from the search: fly to it with the sheet open, and the sheet then names the place the globe settles on.
+  function goToTown(i: number) {
+    const t = world.towns[i]
+    if (!t) return
+    patch({ focus: null, half: true, sel: null, filter: null, sub: null, q: '' })
+    fly(t[2], t[1], townZoom(t[3]), true, false)
+  }
   function runQuery(text: string) {
     const r = interpretQuery(world, text)
     if (!r) return
@@ -278,6 +285,9 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
         break
       case 'focus':
         setFocus(r.zoom ? { ...r.focus, zoom: r.zoom } : r.focus)
+        break
+      case 'town':
+        goToTown(r.i)
         break
       case 'showAll':
         setFocus(r.focus)
@@ -293,6 +303,7 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
   }
   function pickSuggestion(s: Suggestion) {
     if (s.run.type === 'query') runQuery(s.run.text)
+    else if (s.run.type === 'town') goToTown(s.run.i)
     else setFocus(focusFor(world, s.run.type, s.run.i))
   }
   async function zoomToMe() {

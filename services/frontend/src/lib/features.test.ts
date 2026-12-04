@@ -86,7 +86,7 @@ describe('cityFeatures', () => {
 
 describe('townFeatures', () => {
   it('makes a point for each town longitude first, with its population, and skips those a city already labels', () => {
-    const fc = townFeatures([['Southampton', 50.904, -1.404, 270], ['Leeds', 53.796, -1.548, 536, 1], ['Totton', 50.919, -1.49, 34]])
+    const fc = townFeatures([['Southampton', 50.904, -1.404, 270, 'GB'], ['Leeds', 53.796, -1.548, 536, 'GB', 1], ['Totton', 50.919, -1.49, 34, 'GB']])
     expect(fc.features.map((f) => f.properties)).toEqual([{ name: 'Southampton', pop: 270 }, { name: 'Totton', pop: 34 }])
     expect(fc.features[0].geometry.coordinates).toEqual([-1.404, 50.904])
   })

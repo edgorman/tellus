@@ -256,7 +256,7 @@ describe('keeping the map in step', () => {
     const { map, p, rerender, ref } = await mount()
     const towns = map.sources.get('towns')!
     expect(towns.spec).toMatchObject({ type: 'geojson', data: { features: [] } })
-    rerender(<Globe ref={ref} {...p} towns={[['Southampton', 50.904, -1.404, 270], ['Leeds', 53.796, -1.548, 536, 1]]} />)
+    rerender(<Globe ref={ref} {...p} towns={[['Southampton', 50.904, -1.404, 270, 'GB'], ['Leeds', 53.796, -1.548, 536, 'GB', 1]]} />)
     // Leeds is already labelled as a city.
     expect(towns.setData).toHaveBeenLastCalledWith(expect.objectContaining({ features: [expect.objectContaining({ properties: { name: 'Southampton', pop: 270 } })] }))
   })
