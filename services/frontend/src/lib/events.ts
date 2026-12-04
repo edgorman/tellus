@@ -140,32 +140,17 @@ export function parseEvents(rows: RawRow[], months: MonthInfo[]): TellusEvent[] 
   })
 }
 
-/**
- * Events stacked on one spot (a venue, or a town-level location) fan out in a small, fixed spiral so their markers
- * separate once you zoom in. Deterministic: the same event always lands in the same place. The spacing is about 90 m, so
- * even the closest zoom pulls them apart.
- */
-export function fanOutStacks(events: TellusEvent[]): void {
-  const stacks = new Map<string, number[]>()
+/** Events whose coordinates agree to four decimal places (about 10 m) are at one spot: a venue, or the point a town resolves to. */
+export const spotKey = (e: { lat: number; lon: number }): string => e.lat.toFixed(4) + ':' + e.lon.toFixed(4)
+
+/** Event indexes by spot, in event order. The map draws a spot's events as one marker with a count. */
+export function groupBySpot(events: TellusEvent[]): Map<string, number[]> {
+  const spots = new Map<string, number[]>()
   events.forEach((e, i) => {
-    const key = e.lat.toFixed(4) + ':' + e.lon.toFixed(4)
-    const stack = stacks.get(key)
-    if (stack) stack.push(i)
-    else stacks.set(key, [i])
+    const key = spotKey(e)
+    const at = spots.get(key)
+    if (at) at.push(i)
+    else spots.set(key, [i])
   })
-  stacks.forEach((ids) => {
-    if (ids.length < 2) return
-    const first = events[ids[0]]
-    const lat0 = first.lat
-    const lon0 = first.lon
-    const cl = Math.max(0.2, Math.cos((lat0 * Math.PI) / 180))
-    ids.forEach((id, k) => {
-      if (k === 0) return
-      const r = 90 * Math.sqrt(k)
-      const th = k * 2.399963
-      const e = events[id]
-      e.lat = lat0 + (r * Math.cos(th)) / 111320
-      e.lon = lon0 + (r * Math.sin(th)) / (111320 * cl)
-    })
-  })
+  return spots
 }

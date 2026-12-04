@@ -9,7 +9,7 @@ export const AS_OF = new Date(2026, 11, 2)
 export const ROWS: RawRow[] = [
   [53.8023, -1.54678, 'music', 'Dec 2', 'Fishies', 'Leeds, United Kingdom', 1,
     { s: 'datathistle', q: 'h', u: 'https://example.com/fishies', t: '23:30', v: 'O2 Academy Leeds', n: 3, c: 'on several dates', d: 'Dec 16', i: 0 }],
-  // The same spot as the first: fans out into a spiral.
+  // The same spot as the first: one marker with a count.
   [53.8023, -1.54678, 'theatre', 'Dec 5', 'Hamlet', 'Leeds, United Kingdom', 0, { s: 'datathistle', q: 'h', t: '19:30', v: 'Playhouse', i: 1 }],
   [51.5072, -0.1276, 'film', 'Jan 10', 'Short films', 'London, United Kingdom', 0, { s: 'datathistle', q: 'h', u: 'https://example.com/films', v: 'Rio Cinema', k: 1, i: 2 }],
   [51.52, -0.1, 'music', 'Dec 20', 'Carols', 'London, United Kingdom', 0, { s: 'google', q: 'l', l: 'map' }],

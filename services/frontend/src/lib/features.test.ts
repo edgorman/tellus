@@ -9,7 +9,7 @@ describe('eventFeatures', () => {
     expect(fc.type).toBe('FeatureCollection')
     expect(fc.features).toHaveLength(2)
     expect(fc.features[0].geometry).toEqual({ type: 'Point', coordinates: [-0.1276, 51.5072] })
-    expect(fc.features[0].properties).toEqual({ i: 2, img: 'pin-film', lit: 1, k: 2 })
+    expect(fc.features[0].properties).toEqual({ i: 2, img: 'pin-film', lit: 1, k: 2, n: 1 })
   })
 
   it('dims events outside the focus', () => {
@@ -18,6 +18,41 @@ describe('eventFeatures', () => {
 
   it('has nothing for nothing shown', () => {
     expect(eventFeatures(w.events, []).features).toEqual([])
+  })
+
+  describe('where events share a spot', () => {
+    const both = [{ i: 0, lit: true }, { i: 1, lit: true }]
+
+    it('makes one point with their count, where the first of them is', () => {
+      const fc = eventFeatures(w.events, [...both, { i: 2, lit: true }])
+      expect(fc.features).toHaveLength(2)
+      expect(fc.features[0]).toEqual({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [-1.54678, 53.8023] },
+        properties: { spot: '53.8023:-1.5468', lit: 1, n: 2 },
+      })
+      expect(fc.features[1].properties).toMatchObject({ i: 2 })
+    })
+
+    it('counts only the events that are shown, and is a plain pin when one is left', () => {
+      const one = eventFeatures(w.events, [{ i: 1, lit: true }])
+      expect(one.features).toHaveLength(1)
+      expect(one.features[0].properties).toEqual({ i: 1, img: 'pin-theatre', lit: 1, k: 1, n: 1 })
+    })
+
+    it('is lit when any of its events is, and dim when none is', () => {
+      expect(eventFeatures(w.events, [{ i: 0, lit: false }, { i: 1, lit: true }]).features[0].properties.lit).toBe(1)
+      expect(eventFeatures(w.events, [{ i: 0, lit: false }, { i: 1, lit: false }]).features[0].properties.lit).toBe(0.3)
+    })
+
+    it('keeps the selected event in the count, so the marker is still the spot', () => {
+      expect(eventFeatures(w.events, both, 1).features.map((f) => f.properties)).toEqual([{ spot: '53.8023:-1.5468', lit: 1, n: 2 }])
+    })
+  })
+
+  it('leaves the selected event to the selected layer when it is alone at its spot', () => {
+    const fc = eventFeatures(w.events, [{ i: 2, lit: true }, { i: 4, lit: true }], 2)
+    expect(fc.features.map((f) => f.properties)).toEqual([expect.objectContaining({ i: 4 })])
   })
 })
 
