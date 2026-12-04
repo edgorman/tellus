@@ -636,7 +636,10 @@ describe('the sheet with an event open', () => {
     })
     // The sheet is as tall as it was told to be.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return { height: this.classList.contains('tl-sheet') ? parseFloat((this as HTMLElement).style.height) || 0 : 0 } as DOMRect
+      return {
+        height: this.classList.contains('tl-sheet') ? parseFloat((this as HTMLElement).style.height) || 0 : 0,
+        bottom: this.classList.contains('tl-root') ? screenH : 0,
+      } as DOMRect
     })
   })
   afterEach(() => {
@@ -684,11 +687,11 @@ describe('the sheet with an event open', () => {
   })
 
   it('stays within what the on-screen keyboard leaves', async () => {
-    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0 })
+    const viewport = Object.assign(new EventTarget(), { height: screenH, offsetTop: 0 })
     vi.stubGlobal('visualViewport', viewport)
     const { user } = setup()
     await openHamlet(user)
-    viewport.height = window.innerHeight - 260
+    viewport.height = screenH - 260
     act(() => viewport.dispatchEvent(new Event('resize')))
     // 65% of the 844 - 260 px that are left.
     expect(sheetHeight()).toBe('380px')
@@ -789,7 +792,7 @@ describe('the side controls and date pill', () => {
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => screenSize.W)
     vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => screenSize.H)
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return { height: this.classList.contains('tl-dock') ? sheetH : 0 } as DOMRect
+      return { height: this.classList.contains('tl-dock') ? sheetH : 0, bottom: this.classList.contains('tl-root') ? screenSize.H : 0 } as DOMRect
     })
   })
   afterEach(() => {
@@ -839,7 +842,16 @@ describe('the side controls and date pill', () => {
   it('stay above the on-screen keyboard on a wide screen', () => {
     screenSize = { W: 1024, H: 700 }
     vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 400, offsetTop: 0 }))
-    vi.stubGlobal('innerHeight', 700)
+    setup()
+    act(() => window.visualViewport!.dispatchEvent(new Event('resize')))
+    expect(bottoms().side).toBe('504px')
+  })
+
+  it('measure the on-screen keyboard from the page, not from a taller window', () => {
+    // A phone's window can be taller than the page (dvh, system bars). The keyboard covers 300 px of the page.
+    screenSize = { W: 1024, H: 700 }
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 400, offsetTop: 0 }))
+    vi.stubGlobal('innerHeight', 760)
     setup()
     act(() => window.visualViewport!.dispatchEvent(new Event('resize')))
     expect(bottoms().side).toBe('504px')
