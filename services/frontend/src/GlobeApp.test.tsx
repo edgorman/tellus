@@ -432,17 +432,6 @@ describe('the sheet', () => {
   })
 })
 
-describe('when the map cannot load', () => {
-  it('says so, and the events can still be browsed', async () => {
-    const { user } = setup()
-    await act(async () => globe.props.onError('Invalid token'))
-    expect(screen.getByRole('heading', { level: 1, name: 'The map couldn’t load' })).toBeInTheDocument()
-    expect(screen.getByText('Invalid token')).toBeInTheDocument()
-    await expand(user)
-    expect(screen.getByText('Fishies')).toBeInTheDocument()
-  })
-})
-
 describe('a shared link', () => {
   const open = (query: string) => window.history.pushState(null, '', '/' + query)
 
@@ -478,5 +467,16 @@ describe('a shared link', () => {
     expect(globe.props.selected).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
     expect(globe.flyTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('when the map cannot load', () => {
+  it('says so, and the events can still be browsed', async () => {
+    const { user } = setup()
+    await act(async () => globe.props.onError('Invalid token'))
+    expect(screen.getByRole('heading', { level: 1, name: 'The map couldn’t load' })).toBeInTheDocument()
+    expect(screen.getByText('Invalid token')).toBeInTheDocument()
+    await expand(user)
+    expect(screen.getByText('Fishies')).toBeInTheDocument()
   })
 })
