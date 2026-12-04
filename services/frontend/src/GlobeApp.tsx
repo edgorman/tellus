@@ -90,7 +90,9 @@ export default function GlobeApp({ world, config, loadDates = fetchDates }: Prop
   const { W, H } = size
   const side = Math.min(W, H)
 
-  // Size of the screen, of the sheet, and of the on-screen keyboard.
+  // Size of the screen, of the sheet, and of the on-screen keyboard. Chrome on Android shrinks the page for the keyboard
+  // (`interactive-widget` in index.html), so there the keyboard hides nothing; what is measured is for iOS Safari, which
+  // only shrinks the visible area.
   useEffect(() => {
     const el = root.current
     if (!el || typeof ResizeObserver === 'undefined') return
