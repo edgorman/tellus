@@ -1,5 +1,5 @@
 # renovate: datasource=github-releases depName=moonrepo/moon extractVersion=^v(?<version>.+)$
-moon = "2.5.5"
+moon = "2.6.8"
 # renovate: datasource=golang-version depName=go
 go = "1.26.0"
 # renovate: datasource=node-version depName=node
