@@ -1,11 +1,11 @@
 # renovate: datasource=github-releases depName=moonrepo/moon extractVersion=^v(?<version>.+)$
-moon = "2.5.5"
+moon = "2.6.8"
 # renovate: datasource=golang-version depName=go
-go = "1.26.0"
+go = "1.27.4"
 # renovate: datasource=node-version depName=node
 node = "26"
 # renovate: datasource=npm depName=npm
-npm = "10.9.7"
+npm = "10.9.11"
 # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
 terraform = "1.15.8"
 
