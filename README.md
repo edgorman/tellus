@@ -56,6 +56,9 @@ moon run services/frontend:test                 # one task in one project
 moon run :lint                                  # one task across every project
 moon ci --base origin/main                      # everything your branch affects - what CI runs on a PR
 moon run :dev                                   # the app locally, on http://localhost:5173
+
+moon query projects                             # list projects
+moon project services/frontend                  # list a project's tasks
 ```
 
 ## Deploying
@@ -64,4 +67,4 @@ See [getting started](docs/getting-started.md).
 
 ## Licence
 
-The code in this repository is [MIT-licensed](LICENSE); the `mapbox-gl` package it depends on is under [Mapbox's terms](https://github.com/mapbox/mapbox-gl-js/blob/main/LICENSE.txt). Contributing: [`CONTRIBUTING.md`](.github/CONTRIBUTING.md).
+The code in this repository is [MIT-licensed](LICENSE); the `mapbox-gl` package it depends on is under [Mapbox's terms](https://github.com/mapbox/mapbox-gl-js/blob/main/LICENSE.txt). Contributing: [`CONTRIBUTING.md`](.github/CONTRIBUTING.md) and the [code of conduct](.github/CODE_OF_CONDUCT.md).
