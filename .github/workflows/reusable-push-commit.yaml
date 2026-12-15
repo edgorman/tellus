@@ -92,8 +92,34 @@ jobs:
           TF_VAR_github_provider_token: ${{ steps.secrets.outputs.github_provider_token }}
           TF_VAR_cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
 
-  frontend:
+  infrastructure-stag:
     needs: [changed, infrastructure-root]
+    if: ${{ !cancelled() && !failure() && needs.changed.result == 'success' && needs.changed.outputs.base == '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out the template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .template
+          persist-credentials: false
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - uses: ./.template/.github/actions/terraform-apply
+        with:
+          terraform_directory: 'infrastructure/env'
+          config_directory: 'infrastructure/config/stag'
+
+  frontend:
+    needs: [changed, infrastructure-root, infrastructure-stag]
     if: ${{ !cancelled() && !failure() && needs.changed.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:

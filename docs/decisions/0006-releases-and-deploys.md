@@ -7,7 +7,7 @@
 ## Decision
 
 - **Build once, promote by SHA.**
-  - Merging to `main` (`push-commit.yaml`) builds the frontend and deploys it. Infrastructure was applied on the pull request ([5](0005-ci.md)); a repository's first push, with no earlier commit to diff against, applies root first. The bundle goes to the frontend bucket under `<sha>/` and is deployed to `<app_name>-stag`.
+  - Merging to `main` (`push-commit.yaml`) builds the frontend and deploys it. Infrastructure was applied on the pull request ([5](0005-ci.md)); a repository's first push, with no earlier commit to diff against, applies root and then staging's env stack first. The bundle goes to the frontend bucket under `<sha>/` and is deployed to `<app_name>-stag`.
   - The Playwright smoke test then runs against staging.
 - **Only what changed is built.** The diff base is the previous commit if its run succeeded, otherwise the last release tag.
   - An unchanged frontend re-publishes the base commit's bundle under the new SHA, so every commit has one.

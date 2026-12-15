@@ -6,13 +6,16 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
 
 ## Decision
 
-- **One GCP project per app.** It holds the state bucket, the frontend bucket, Workload Identity Federation and Secret Manager for both environments. The two environments differ only in their Cloudflare Worker (`<app_name>-stag`, `<app_name>-prod`).
+- **One GCP project per app.** It holds both environments, and each one's resources carry its name (`ingest-stag`, `ingest-prod`).
   - The project is created by hand and imported.
-- **`infrastructure/root`** holds everything:
+  - The cost: an environment is isolated by IAM conditions and names, not by a project boundary.
+- **`infrastructure/root`** holds what exists once, or what both environments share. A resource that serves both goes here:
   - the APIs and the state bucket;
   - the frontend bucket;
   - Workload Identity Federation, Secret Manager and the Actions variables;
   - the Cloudflare Workers and their domains. An environment without a hostname is served at its `workers.dev` address.
+- **`infrastructure/env`** is applied once per environment (`config/stag`, `config/prod`), each with its own state (prefixes `stag` and `prod` in the state bucket). It holds what an environment owns, its services and its data. It starts with a private events bucket and the account the event ingest will run as (`ingest-<env>`).
+  - A service or a database belongs here, and what it needs from the project (an API, a registry) goes in root.
 - **Three CI identities, all through Workload Identity Federation** limited to this repository:
   - `github-plan`: viewer and security reviewer, for any workflow.
   - `github-deploy`: applies and deploys, only from `push-commit`, `push-release`, `promote-release` and `apply-infrastructure` on `main`, matched on the caller's `workflow_ref` ([5](0005-ci.md)).
@@ -23,13 +26,13 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
 
 ## Consequences
 
-- **Adding an environment** is a name in root's `environments`, and a deploy job for it.
-- **A backend** would add back an `infrastructure/env` stack applied once per environment (Cloud Run, Firestore, monitoring), an Artifact Registry repository in root, and the Worker's `/api` ingress ([8](0008-frontend-only.md)). The template at commit `455a0e4` has all of it.
+- **Adding an environment** is a name in root's `environments`, a `config/<env>` for the env stack, and a deploy job for it.
+- **A backend** would add its Cloud Run services, Firestore databases and monitoring to `infrastructure/env`, an Artifact Registry repository and the roles it needs to root, and the Worker's `/api` ingress ([8](0008-frontend-only.md)). The template at commit `455a0e4` has all of it.
 - **Bootstrap is one command**, `./infrastructure/bootstrap.sh`, and the only Terraform run by hand ([getting started](../getting-started.md)). It:
   1. Checks `gh`, `gcloud`, `terraform`, `jq` and `make`, and their sign-ins.
   2. Asks for the project, region, names and domain. It creates the project and links billing if the project doesn't exist.
   3. Links to the credentials and reads them: a fine-grained PAT (read and write on Variables, Contents, Pull requests, Workflows, Issues and Commit statuses) and a Cloudflare token (Workers Scripts edit, plus zone DNS and routes edit with a domain), and optionally a Mapbox public token, which is not a secret and goes in root's tfvars and the `MAPBOX_ACCESS_TOKEN` Actions variable.
-  4. Writes `infrastructure/config/root` and the owner in `CODEOWNERS`.
+  4. Writes `infrastructure/config` and the owner in `CODEOWNERS`.
   5. Runs root's `make init`, which applies with local state through an ignored `backend_override.tf`, then migrates the state into the bucket it created. It skips this when that state is already in the bucket, so a failed run can be repeated.
 
-  The first push then deploys staging.
+  The first push then applies root and staging's env stack, and deploys staging.

@@ -31,7 +31,7 @@ The script asks for the project, region, names and an optional domain. If the pr
 
 The script then:
 
-1. Writes `infrastructure/config/root` and `CODEOWNERS`.
+1. Writes `infrastructure/config` and `CODEOWNERS`.
 2. Applies `infrastructure/root` with local state, then moves the state into the bucket it created ([7](decisions/0007-infrastructure.md)).
 
 The Mapbox token is a public (`pk.`) one. Restrict it by URL to your staging and production hosts in Mapbox, since anyone can read it from the page ([9](decisions/0009-mapbox-globe.md)). Without it the app shows a message in place of the globe.

@@ -19,7 +19,7 @@ Claude Code loads this file through its `agents-md` plugin, but only while the r
 | Path | What it holds |
 | --- | --- |
 | `services/frontend` | Vite/React app on a Cloudflare Worker with static assets |
-| `infrastructure` | Terraform: `root` (GCP project plumbing and the Cloudflare Workers), `config/root`, `bootstrap.sh` |
+| `infrastructure` | Terraform: `root` (GCP project plumbing and the Cloudflare Workers), `env` (each environment's data and services), `config/{root,stag,prod}`, `bootstrap.sh` |
 | `.github` | Thin caller workflows, the `reusable-*` workflows they call, composite actions, `settings.yml` (branch protection) |
 | `docs/decisions` | The decision records |
 
