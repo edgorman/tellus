@@ -34,7 +34,7 @@ jobs:
             frontend=services/frontend:scan
             workflows=root:scan-workflows
             secrets=root:scan-secrets
-            terraform=infra-root:scan
+            terraform=infra-root:scan infra-env:scan
 
   frontend:
     needs: changes
