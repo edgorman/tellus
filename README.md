@@ -29,7 +29,7 @@ flowchart LR
 | Path | What |
 | --- | --- |
 | `services/frontend` | Vite/React single-page app on a Cloudflare Worker |
-| `infrastructure` | Terraform for the GCP project plumbing and the Cloudflare Workers, plus the one-time `bootstrap.sh` |
+| `infrastructure` | Terraform for the GCP project plumbing and the Cloudflare Workers (`root`), each environment's data (`env`), plus the one-time `bootstrap.sh` |
 | `.github` | Reusable workflows and composite actions: PR checks, staging deploy on merge, release PR and promotion to prod |
 | `docs/decisions` | Why things are the way they are |
 

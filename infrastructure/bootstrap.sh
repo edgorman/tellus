@@ -92,7 +92,16 @@ site_name = "$site_name"
 
 mapbox_access_token = "$mapbox_token"
 EOF
-printf 'bucket = "%s-terraform-state"\nprefix = "root"\n' "$project" >infrastructure/config/root/terraform.tfbackend
+for env in stag prod; do
+  cat >"infrastructure/config/$env/terraform.tfvars" <<EOF
+gcp_project_id = "$project"
+gcp_region     = "$region"
+environment    = "$env"
+EOF
+done
+for env in root stag prod; do
+  printf 'bucket = "%s-terraform-state"\nprefix = "%s"\n' "$project" "$env" >"infrastructure/config/$env/terraform.tfbackend"
+done
 
 terraform fmt -recursive infrastructure/config >/dev/null
 
