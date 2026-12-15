@@ -61,6 +61,7 @@ runs:
       env:
         CONFIG_DIRECTORY: ${{ inputs.config_directory }}
         TERRAFORM_DIRECTORY: ${{ inputs.terraform_directory }}
+        CHANGES: ${{ steps.plan.outputs.changes }}
         ACTOR: ${{ github.actor }}
         EVENT_NAME: ${{ github.event_name }}
         WORKFLOW: ${{ github.workflow }}
@@ -69,6 +70,13 @@ runs:
         {
           echo "### Terraform Plan for \`$environment\` Environment"
           echo
+          if [ "$CHANGES" = true ]; then
+            echo '> [!IMPORTANT]'
+            echo '> **This plan has not been applied yet.** The `infrastructure / applied` check blocks merging until it is.'
+            echo '> An admin or maintainer applies it by commenting exactly `/apply` on this pull request.'
+            echo '> This comment is not updated after an apply; the check shows the current state.'
+            echo
+          fi
           echo '<details>'
           echo '<summary>Show Plan</summary>'
           echo
