@@ -1,5 +1,13 @@
 # tellus
 
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](services/frontend)
+[![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)](services/frontend)
+[![Mapbox GL](https://img.shields.io/badge/Mapbox_GL-3-000000?logo=mapbox&logoColor=white)](services/frontend)
+[![Terraform](https://img.shields.io/badge/Terraform-1.17-844FBA?logo=terraform&logoColor=white)](infrastructure)
+[![GCP](https://img.shields.io/badge/GCP-4285F4?logo=googlecloud&logoColor=white)](infrastructure)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](infrastructure)
+[![moon](https://img.shields.io/badge/moon-2.6-6F53F3)](https://moonrepo.dev)
+
 An event aggregator with a globe-first design: find things to do locally and around the world. It will gather events from public APIs and the web; for now it shows a fixed dataset.
 
 This repository is a trunk-based monorepo with CI/CD and infrastructure-as-code, started from [`edgorman/webapp-template`](https://github.com/edgorman/webapp-template). There is no backend yet ([8](docs/decisions/0008-frontend-only.md)), and the globe is drawn by Mapbox GL ([9](docs/decisions/0009-mapbox-globe.md)).
