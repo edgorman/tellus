@@ -48,6 +48,7 @@ jobs:
 
   infrastructure-root:
     needs: gate
+    if: needs.gate.outputs.sha != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
