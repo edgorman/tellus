@@ -5,9 +5,12 @@
 You need [proto](https://moonrepo.dev/proto).
 
 ```sh
+export MOON_BUILTIN_REGISTRY_NAMESPACE=titon PROTO_BUILTIN_REGISTRY_NAMESPACE=titon
 proto install       # the pinned Node, Terraform and moon
 moon run :dev       # the frontend on :5173
 ```
+
+The `export` is needed until moon looks for its plugins at [their new address](https://moonrepo.dev/blog/titon-github-rename) by default.
 
 Open <http://localhost:5173>.
 
